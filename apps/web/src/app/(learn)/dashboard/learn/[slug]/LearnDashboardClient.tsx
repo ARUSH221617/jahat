@@ -18,11 +18,13 @@ import { CurriculumSidebar } from "@/components/learn/CurriculumSidebar";
 import { CurriculumBottomSheet } from "@/components/learn/CurriculumBottomSheet";
 import { MobileStickyThumbBar } from "@/components/learn/MobileStickyThumbBar";
 import { useToast } from "@/hooks/use-toast";
+import { useTrackView } from "@/hooks/use-track-view";
 import type {
   EnrolledCourseItem,
   SerializedChapter,
   SerializedLesson,
   CommentItem,
+  CourseTagItem,
 } from "@/components/learn/types";
 
 interface LearnDashboardClientProps {
@@ -31,6 +33,7 @@ interface LearnDashboardClientProps {
   activeCourseSlug: string;
   courseTitle: string;
   courseDescription: string | null;
+  courseTags?: CourseTagItem[];
   instructorName?: string;
   chapters: SerializedChapter[];
   initialLessonId: string;
@@ -46,6 +49,7 @@ export function LearnDashboardClient({
   activeCourseSlug,
   courseTitle,
   courseDescription,
+  courseTags = [],
   instructorName = "موسسه آموزشی جهت",
   chapters,
   initialLessonId,
@@ -138,6 +142,37 @@ export function LearnDashboardClient({
       allLessons.find((l) => l.id === activeLessonId) || allLessons[0] || null
     );
   }, [allLessons, activeLessonId]);
+
+  // Global View Counter tracking (live counts synced from /api/views)
+  const [liveViewsMap, setLiveViewsMap] = useState<Record<string, number>>({});
+
+  useTrackView({
+    entityType: "COURSE",
+    entityId: activeCourseId,
+    source: "web-learn-player",
+    metadata: { slug: activeCourseSlug },
+  });
+
+  useTrackView({
+    entityType: "LESSON",
+    entityId: currentLesson?.id,
+    source: "web-learn-player",
+    metadata: { courseId: activeCourseId, slug: activeCourseSlug },
+    onTracked: ({ totalViews }) => {
+      if (currentLesson?.id) {
+        setLiveViewsMap((prev) => ({ ...prev, [currentLesson.id]: totalViews }));
+      }
+    },
+  });
+
+  const currentLessonWithViews = useMemo(() => {
+    if (!currentLesson) return null;
+    const liveCount = liveViewsMap[currentLesson.id];
+    if (typeof liveCount === "number") {
+      return { ...currentLesson, viewsCount: liveCount };
+    }
+    return currentLesson;
+  }, [currentLesson, liveViewsMap]);
 
   // Parse initial seek time from URL query (?t=seconds) if present
   const queryTimeParam = searchParams.get("t") || searchParams.get("time");
@@ -707,9 +742,10 @@ export function LearnDashboardClient({
                   currentPlaybackTime={currentPlaybackTime}
                 />
                 <WorkstationTabs
-                  currentLesson={currentLesson}
+                  currentLesson={currentLessonWithViews}
                   courseTitle={courseTitle}
                   courseDescription={courseDescription}
+                  courseTags={courseTags}
                   instructorName={instructorName}
                   activeCourseId={activeCourseId}
                   currentPlaybackTime={currentPlaybackTime}
@@ -785,9 +821,10 @@ export function LearnDashboardClient({
               />
 
               <WorkstationTabs
-                currentLesson={currentLesson}
+                currentLesson={currentLessonWithViews}
                 courseTitle={courseTitle}
                 courseDescription={courseDescription}
+                courseTags={courseTags}
                 instructorName={instructorName}
                 activeCourseId={activeCourseId}
                 currentPlaybackTime={currentPlaybackTime}

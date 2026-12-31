@@ -1,3 +1,4 @@
+import { enrolledOrders, hasEnrollment } from './student-access.js';
 import { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import { NodeProgressStatus, NodeUnlockType } from '@prisma/client';
 import { prisma } from '../../database/index.js';
@@ -95,54 +96,28 @@ export const courseRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
     async (request) => {
       const userId = request.authUser!.id;
 
-      // Find all completed orders for this user
-      const completedOrders = await prisma.order.findMany({
-        where: {
-          userId,
-          status: 'COMPLETED',
-        },
+      // Resolve both direct and bundled entitlements without sending order details.
+      const orders = await prisma.order.findMany({
+        where: enrolledOrders(userId),
+        select: { items: { select: { product: { select: {
+          id: true, bundleItems: { select: { id: true } },
+        } } } } },
+      });
+      const products = orders.flatMap(order => order.items.flatMap(({ product }) =>
+        [product.id, ...product.bundleItems.map(item => item.id)]));
+      const enrolled = await prisma.course.findMany({
+        where: { productId: { in: products } },
         include: {
-          items: {
-            include: {
-              product: {
-                include: {
-                  courses: {
-                    include: {
-                      product: true,
-                      chapters: {
-                        orderBy: { order: 'asc' },
-                        include: {
-                          lessons: {
-                            orderBy: { order: 'asc' },
-                          },
-                        },
-                      },
-                      instructor: { select: { id: true, name: true, avatar: true } },
-                      grade: true,
-                      category: true,
-                      _count: { select: { chapters: true } },
-                    },
-                  },
-                },
-              },
-            },
+          product: true,
+          chapters: {
+            orderBy: { order: 'asc' },
+            include: { lessons: { orderBy: { order: 'asc' } } },
           },
+          instructor: { select: { id: true, name: true, avatar: true } },
+          grade: true, category: true, _count: { select: { chapters: true } },
         },
       });
-
-      const courseMap = new Map<string, any>();
-      for (const order of completedOrders) {
-        for (const item of order.items) {
-          if (item.product?.courses) {
-            for (const course of item.product.courses) {
-              if (!courseMap.has(course.id)) {
-                courseMap.set(course.id, course);
-              }
-            }
-          }
-        }
-      }
-
+      const courseMap = new Map(enrolled.map(course => [course.id, course]));
       // If user is ADMIN and has no orders, provide all courses for administrative testing
       const isAdmin = request.authUser?.role === 'ADMIN';
       if (isAdmin && courseMap.size === 0) {
@@ -610,25 +585,8 @@ export const courseRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
     },
     async (request, reply) => {
       const { courseId } = request.params as { courseId: string };
-      let userId: string | null = null;
-
-      try {
-        const authHeader = request.headers.authorization;
-        let token: string | undefined;
-        if (authHeader && authHeader.startsWith('Bearer ')) {
-          token = authHeader.substring(7);
-        } else if (request.cookies && request.cookies.token) {
-          token = request.cookies.token;
-        }
-        if (token) {
-          const decoded = request.server.jwt.verify<{ id: string }>(token);
-          if (decoded && decoded.id) {
-            userId = decoded.id;
-          }
-        }
-      } catch (_) {
-        // Guest user or token missing/invalid
-      }
+      await optionalAuthenticate(request);
+      const userId = request.authUser?.id;
 
       const course = await resolveCourse(courseId);
       if (!course) {
@@ -640,7 +598,7 @@ export const courseRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
         include: { nodes: { orderBy: { order: 'asc' } } },
       });
 
-      await optionalAuthenticate(request);
+
       const viewerRole = (request as any).authUser?.role;
       const canPreviewDraft = viewerRole === 'ADMIN' || viewerRole === 'SUPER_WRITER';
       if (!roadmap || (!roadmap.isPublished && !canPreviewDraft)) {
@@ -705,7 +663,22 @@ export const courseRoutes: FastifyPluginAsync = async (fastify: FastifyInstance)
       },
     },
     async (request, reply) => {
-      const { nodeId } = request.params as { courseId: string; nodeId: string };
+      const { courseId, nodeId } = request.params as { courseId: string; nodeId: string };
+      const course = await resolveCourse(courseId);
+      if (!course || !(await hasEnrollment(request.authUser!.id, course.id))) {
+        return reply.code(403).send({ error: 'ENROLLMENT_REQUIRED' });
+      }
+      const target = await prisma.roadmapNode.findFirst({
+        where: { id: nodeId, roadmap: { courseId: course.id, isPublished: true } },
+        select: { lessonId: true, examId: true },
+      });
+      if (!target) return reply.code(404).send({ error: 'NODE_NOT_FOUND' });
+      if (target.lessonId && !(await prisma.lessonProgress.findFirst({
+        where: { userId: request.authUser!.id, lessonId: target.lessonId, completed: true },
+      }))) return reply.code(409).send({ error: 'LESSON_INCOMPLETE' });
+      if (!target.lessonId && !target.examId) {
+        return reply.code(409).send({ error: 'ACTIVITY_EVIDENCE_REQUIRED' });
+      }
       const body = (request.body as { score?: number; stars?: number }) || {};
       const userId = request.authUser!.id;
 

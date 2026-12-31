@@ -280,6 +280,14 @@ function SortableLessonItem({
                 جزوه ضمیمه
               </span>
             )}
+            {lesson.description?.trim() ? (
+              <span className="flex items-center gap-1 text-emerald-600">
+                <FileText className="w-3 h-3" />
+                دارای توضیحات
+              </span>
+            ) : (
+              <span className="text-muted-foreground/70">بدون توضیحات</span>
+            )}
           </div>
         </div>
       </div>
@@ -900,12 +908,17 @@ export function CurriculumBuilder({
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold">توضیحات و خلاصه جلسه</label>
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold">توضیحات و خلاصه جلسه</label>
+                <span className="text-[10px] text-muted-foreground">
+                  پشتیبانی از Markdown و فرمول‌های ریاضی ($...$)
+                </span>
+              </div>
               <Textarea
-                placeholder="خلاصه‌ای از آنچه دانش‌آموز در این درس یاد می‌گیرد..."
+                placeholder="خلاصه‌ای از آنچه دانش‌آموز در این درس یاد می‌گیرد، نکات کلیدی و تمرین‌ها..."
                 value={lessonDescription}
                 onChange={(e) => setLessonDescription(e.target.value)}
-                rows={3}
+                rows={5}
               />
             </div>
 

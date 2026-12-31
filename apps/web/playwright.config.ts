@@ -17,7 +17,7 @@ const PORT = process.env.PORT || 3000;
  * Set webServer.url and use.baseURL with the location
  * of the WebServer respecting the correct set port
  */
-const baseURL = `http://localhost:${PORT}`;
+const baseURL = `http://127.0.0.1:${PORT}`;
 
 /**
  * See https://playwright.dev/docs/test-configuration.
@@ -99,8 +99,8 @@ export default defineConfig({
 
   /* Run your local dev server before starting the tests */
   webServer: {
-    command: "pnpm dev",
-    url: `${baseURL}/api`,
+    command: `pnpm exec next dev --hostname 127.0.0.1 -p ${PORT}`,
+    url: `${baseURL}/ping`,
     timeout: 120 * 1000,
     reuseExistingServer: !process.env.CI,
   },

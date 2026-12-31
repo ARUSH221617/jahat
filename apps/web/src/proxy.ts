@@ -49,7 +49,7 @@ export async function proxy(request: NextRequest) {
   const isAuthPage = ["/login", "/register"].includes(pathname);
 
   // 2. Define protected paths that require login
-  const protectedPaths = ["/cart/checkout", "/dashboard", "/chat", "/admin"];
+  const protectedPaths = ["/cart/checkout", "/dashboard", "/learn", "/chat", "/admin"];
   const isProtectedPage = protectedPaths.some((path) =>
     pathname.startsWith(path),
   );
@@ -75,7 +75,7 @@ export async function proxy(request: NextRequest) {
   }
 
   // 5. If they are not logged in at all and try to access a protected page or API, reject/redirect
-  if (!token) {
+  if (!token || (isGuest && (pathname === "/learn" || pathname.startsWith("/learn/")))) {
     if (
       pathname.startsWith("/api/protected") ||
       pathname.startsWith("/api/user") ||
@@ -215,10 +215,19 @@ function isRouteAllowed(
     pathname.startsWith("/api/admin/lessons") ||
     pathname.startsWith("/admin/lessons") ||
     pathname.startsWith("/api/admin/content-categories") ||
+    pathname.startsWith("/api/admin/product-tags") ||
     pathname.startsWith("/api/admin/course-grades") ||
     pathname.startsWith("/admin/grades")
   ) {
     return hasPerm("courses.access");
+  }
+
+  // Global View Analytics
+  if (
+    pathname.startsWith("/api/admin/views") ||
+    pathname.startsWith("/admin/analytics/views")
+  ) {
+    return hasPerm("courses.access") || hasPerm("settings.access");
   }
 
   // Exams & Grading Studio

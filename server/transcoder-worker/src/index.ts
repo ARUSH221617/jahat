@@ -663,6 +663,9 @@ export async function executeTranscodePipeline(
       if (encoderConfig.preset) {
         ffmpegArgs.push(`-preset:v:${i}`, encoderConfig.preset);
       }
+      if (encoderConfig.encoder === "libx264" || encoderConfig.encoder === "h264_nvenc") {
+        ffmpegArgs.push(`-profile:v:${i}`, "main", `-pix_fmt:v:${i}`, "yuv420p");
+      }
       ffmpegArgs.push(
         `-b:v:${i}`,
         profile.bitrate,

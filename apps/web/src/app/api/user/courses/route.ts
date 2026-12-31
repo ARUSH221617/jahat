@@ -1,3 +1,4 @@
+import { entitledOrder } from "@/lib/enrollment";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { NextResponse } from "next/server";
@@ -12,7 +13,7 @@ export async function GET() {
     const orders = await db.order.findMany({
       where: {
         userId: session.user.id,
-        status: { in: ["SUCCESS", "PAID"] },
+        ...entitledOrder,
       },
       include: {
         items: {

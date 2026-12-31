@@ -39,6 +39,7 @@ export const courseSchema = z.object({
   selectedComments: z.any().optional(),
   ratingMode: z.string().optional().default("approved_comments"),
   manualRating: z.coerce.number().optional().default(5.0),
+  tags: z.array(z.union([z.string(), z.object({ id: z.string() })])).optional(),
   chapters: z.array(z.object({
     id: z.string().optional(),
     title: z.string().min(1, "Chapter title is required"),

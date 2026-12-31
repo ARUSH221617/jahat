@@ -14,6 +14,12 @@ export interface SerializedVideoChapter {
   endTime: number;
 }
 
+export interface CourseTagItem {
+  id: string;
+  name: string;
+  slug: string;
+}
+
 export interface SerializedLesson {
   id: string;
   title: string;
@@ -27,6 +33,9 @@ export interface SerializedLesson {
   completed: boolean;
   progress: number;
   currentTime: number;
+  viewsCount?: number;
+  createdAt?: string | null;
+  updatedAt?: string | null;
   transcriptChunks?: SerializedTranscriptChunk[];
   videoChapters?: SerializedVideoChapter[];
   checkpoints?: CheckpointData[];

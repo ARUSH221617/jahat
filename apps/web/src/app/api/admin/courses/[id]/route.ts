@@ -25,7 +25,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     const course = await db.course.findUnique({
       where: { id },
       include: {
-        product: true,
+        product: { include: { tags: { select: { id: true, name: true, slug: true } } } },
         instructor: true,
         grade: true,
         category: true,
@@ -78,6 +78,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
       instructor: course.instructor,
       category: course.category?.name || "Unknown",
       categoryId: course.categoryId || (course.category ? course.category.id : ""),
+      tags: course.product?.tags?.map((t) => t.id) || [],
       targetAudience: course.targetAudience,
       features: featuresList,
       videoUrl: course.videoUrl,

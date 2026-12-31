@@ -8069,6 +8069,8 @@ export interface components {
         };
         ExamAnalyzeRequest: {
             examId: string;
+            /** @enum {string} */
+            locale?: "fa-IR";
             studentAnswers: {
                 questionId: string;
                 questionText: string;

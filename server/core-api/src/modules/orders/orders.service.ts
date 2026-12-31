@@ -26,7 +26,7 @@ export async function createCheckout(userId: string, courseId: string): Promise<
   }
 
   const amount = course.product.price;
-  let authority = `A00000000000000000000000000${Date.now()}`;
+  let authority = amount === 0 ? crypto.randomUUID() : "";
 
   // If gateway is configured and amount > 0, request payment authority from ZarinPal
   if (amount > 0) {
@@ -37,7 +37,7 @@ export async function createCheckout(userId: string, courseId: string): Promise<
     if (merchantId) {
       const callbackUrl =
         process.env.PAYMENT_CALLBACK_URL ||
-        `${process.env.FRONTEND_URL || 'http://localhost:3000'}/payment/verify`;
+        `${process.env.FRONTEND_URL || 'http://localhost:3000'}/api/payment/callback`;
 
       try {
         const zpRes = await fetch('https://api.zarinpal.com/pg/v4/payment/request.json', {
@@ -46,6 +46,7 @@ export async function createCheckout(userId: string, courseId: string): Promise<
           body: JSON.stringify({
             merchant_id: merchantId,
             amount: Math.round(amount),
+            currency: 'IRT',
             description: `خرید دوره ${course.product.title || course.product.slug || 'جهت'}`,
             callback_url: callbackUrl,
           }),
@@ -60,6 +61,8 @@ export async function createCheckout(userId: string, courseId: string): Promise<
       }
     }
   }
+
+  if (!authority) throw new Error('PAYMENT_GATEWAY_UNAVAILABLE');
 
   // Create Order with persisted authority
   const order = await prisma.order.create({
@@ -172,11 +175,8 @@ export async function verifyPayment(authority: string): Promise<{ paid: boolean;
       const errorMsg = data?.errors?.message || 'ZARINPAL_VERIFICATION_FAILED';
       throw new Error(`PAYMENT_GATEWAY_ERROR: ${errorMsg}`);
     }
-  } else if (process.env.NODE_ENV === 'production') {
-    throw new Error('MERCHANT_ID_NOT_CONFIGURED');
   } else {
-    // Development / test fallback reference
-    refId = `DEV_REF_${Date.now().toString().slice(-8)}`;
+    throw new Error('MERCHANT_ID_NOT_CONFIGURED');
   }
 
   await prisma.order.update({

@@ -31,6 +31,7 @@ export interface QuizResponse {
 
 export interface AnalyzeExamOptions {
   examId: string;
+  locale?: 'fa-IR';
   studentAnswers: Array<{
     questionId: string;
     questionText: string;
@@ -141,13 +142,14 @@ export class AIClient {
   /**
    * Diagnostic exam analysis
    */
-  public async analyzeExam(options: AnalyzeExamOptions): Promise<ExamAnalysisResponse> {
-    const response = await fetch(`${this.baseUrl}/ai/v1/exam/analyze`, {
+  public async analyzeExam(options: AnalyzeExamOptions, signal?: AbortSignal): Promise<ExamAnalysisResponse> {
+    const response = await fetch(`${this.baseUrl.replace(/\/+$/, '')}/ai/v1/exam/analyze`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(options),
+      signal,
     });
 
     if (!response.ok) {

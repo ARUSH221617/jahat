@@ -1371,6 +1371,7 @@ export const openApiSpec = {
         required: ['examId', 'studentAnswers'],
         properties: {
           examId: { type: 'string' },
+          locale: { type: 'string', enum: ['fa-IR'] },
           studentAnswers: {
             type: 'array',
             items: {

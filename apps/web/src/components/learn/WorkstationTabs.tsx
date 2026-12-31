@@ -22,12 +22,19 @@ import {
 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MDXRenderer } from "@/components/mdx/MDXRenderer";
-import type { SerializedLesson, UserPersonalNote, CommentItem } from "./types";
+import { formatPersianRelativeDate } from "@/lib/jalali-date";
+import type {
+  SerializedLesson,
+  UserPersonalNote,
+  CommentItem,
+  CourseTagItem,
+} from "./types";
 
 interface WorkstationTabsProps {
   currentLesson: SerializedLesson | null;
   courseTitle: string;
   courseDescription: string | null;
+  courseTags?: CourseTagItem[];
   instructorName?: string;
   activeCourseId: string;
   currentPlaybackTime: number;
@@ -44,6 +51,7 @@ export function WorkstationTabs({
   currentLesson,
   courseTitle,
   courseDescription,
+  courseTags = [],
   instructorName = "موسسه آموزشی جهت",
   activeCourseId,
   currentPlaybackTime,
@@ -327,51 +335,7 @@ export function WorkstationTabs({
 
       return result;
     }
-    return [
-      { id: "m-0", title: "مقدمه و تعاریف اولیه", startTime: 0, endTime: 62 },
-      {
-        id: "m-1",
-        title: "وزیر می‌گوید اینترنت گران شد",
-        startTime: 62,
-        endTime: 325,
-      },
-      {
-        id: "m-2",
-        title: "برق نیست آنتن می‌رود",
-        startTime: 325,
-        endTime: 497,
-      },
-      {
-        id: "m-3",
-        title: "کل صنعت هوایی ایران تحریم شد",
-        startTime: 497,
-        endTime: 681,
-      },
-      {
-        id: "m-4",
-        title: "آی‌اواس ۲۷ دوشنبه منتشر می‌شود",
-        startTime: 681,
-        endTime: 776,
-      },
-      {
-        id: "m-5",
-        title: "آیفون‌های قدیمی ۱۰۰ دلار گران شد",
-        startTime: 776,
-        endTime: 866,
-      },
-      {
-        id: "m-6",
-        title: "آیفون دوئو رونمایی شد",
-        startTime: 866,
-        endTime: 925,
-      },
-      {
-        id: "m-7",
-        title: "جمع‌بندی و نکات پایانی",
-        startTime: 925,
-        endTime: durSec,
-      },
-    ];
+    return [];
   }, [currentLesson]);
 
   const activeMoment = useMemo(() => {
@@ -401,17 +365,24 @@ export function WorkstationTabs({
         {/* Top Meta Line: Views, Date & Hashtags */}
         <div className="flex items-center justify-between flex-wrap gap-2 text-xs font-bold">
           <div className="flex items-center gap-2 text-foreground">
-            <span>۱,۴۲۰ بازدید</span>
-            <span className="text-muted-foreground">•</span>
-            <span>۱ روز پیش</span>
+            <span>{(currentLesson?.viewsCount ?? 0).toLocaleString("fa-IR")} بازدید</span>
+            {formatPersianRelativeDate(currentLesson?.createdAt || currentLesson?.updatedAt) && (
+              <>
+                <span className="text-muted-foreground">•</span>
+                <span>
+                  {formatPersianRelativeDate(currentLesson?.createdAt || currentLesson?.updatedAt)}
+                </span>
+              </>
+            )}
           </div>
 
-          <div className="flex items-center gap-2 text-primary font-medium">
-            <span>#آموزش</span>
-            <span>#ریاضی</span>
-            <span>#کنکور</span>
-            <span>#جهت</span>
-          </div>
+          {courseTags.length > 0 && (
+            <div className="flex items-center gap-2 text-primary font-medium flex-wrap">
+              {courseTags.map((tag) => (
+                <span key={tag.id}>#{tag.name.replace(/^#+/, "")}</span>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Description Body */}
@@ -424,45 +395,18 @@ export function WorkstationTabs({
             </div>
           ) : (
             <p className={`${!isDescExpanded ? "line-clamp-2" : ""}`}>
-              اپیزود جدید و آموزش جامع با حل تمرینات سطح‌بندی‌شده، تحلیل اشکالات
-              متداول دانش‌آموزان و تبیین تعاریف اولیه جهت آمادگی در آزمون‌های
-              نهایی و سراسری.
+              توضیحاتی برای این جلسه ثبت نشده است.
             </p>
           )}
 
-          {isDescExpanded && (
-            <div className="mt-4 pt-4 border-t border-border space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="bg-background/80 border border-border rounded-xl p-3 space-y-1">
-                  <h4 className="text-xs font-bold text-foreground">
-                    محورهای تدریس
-                  </h4>
-                  <p className="text-[11px] text-muted-foreground leading-relaxed">
-                    تبیین تعاریف اولیه، حل تمرینات سطح‌بندی‌شده و تحلیل اشکالات
-                    متداول دانش‌آموزان.
-                  </p>
-                </div>
-                <div className="bg-background/80 border border-border rounded-xl p-3 space-y-1">
-                  <h4 className="text-xs font-bold text-foreground">
-                    توصیه مطالعه
-                  </h4>
-                  <p className="text-[11px] text-muted-foreground leading-relaxed">
-                    هم‌زمان با مشاهده ویدیو، نکات طلایی را در زبانه «یادداشت‌ها»
-                    ثبت نمایید.
-                  </p>
-                </div>
+          {isDescExpanded && courseDescription && (
+            <div className="mt-4 pt-4 border-t border-border space-y-2">
+              <h4 className="text-xs font-bold text-foreground mb-1">
+                درباره و اهداف کلی دوره:
+              </h4>
+              <div className="text-xs text-muted-foreground leading-relaxed">
+                <MDXRenderer content={courseDescription} />
               </div>
-
-              {courseDescription && (
-                <div className="pt-2">
-                  <h4 className="text-xs font-bold text-foreground mb-1">
-                    درباره و اهداف کلی دوره:
-                  </h4>
-                  <div className="text-xs text-muted-foreground leading-relaxed">
-                    <MDXRenderer content={courseDescription} />
-                  </div>
-                </div>
-              )}
             </div>
           )}
         </div>
@@ -484,6 +428,7 @@ export function WorkstationTabs({
       </div>
 
       {/* ================= Moments / Chapters Carousel Strip (Matching Reference 2) ================= */}
+      {moments.length > 0 && (
       <div id="video-moments" className="rounded-2xl bg-card border border-border p-4 space-y-3 shadow-xs">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -562,6 +507,7 @@ export function WorkstationTabs({
           </div>
         )}
       </div>
+      )}
 
       {/* ================= Workspace Tabs Bar & Content ================= */}
       <Tabs
@@ -712,8 +658,7 @@ export function WorkstationTabs({
                         )}
                         <div className="flex items-center gap-2 text-xs">
                           <span className="font-bold text-foreground">
-                            {comment.user?.name ||
-                              "دانش‌آموز_" + comment.id.slice(-4)}
+                            {comment.user?.name || "کاربر"}
                           </span>
                           {comment.user?.role === "ADMIN" && (
                             <span className="bg-primary/15 text-primary text-[10px] px-1.5 py-0.5 rounded-full font-medium">
@@ -895,7 +840,8 @@ export function WorkstationTabs({
                                     </div>
                                   )}
                                   <span className="font-bold text-foreground">
-                                    {reply.user?.name || "موسسه آموزشی جهت"}
+                                    {reply.user?.name ||
+                                      (reply.user?.role === "ADMIN" ? instructorName : "کاربر")}
                                   </span>
                                   {reply.user?.role === "ADMIN" && (
                                     <span className="bg-primary/15 text-primary text-[9px] px-1 py-0.2 rounded-full font-medium">
@@ -990,33 +936,9 @@ export function WorkstationTabs({
                 <MDXRenderer content={currentLesson.description} />
               </div>
             ) : (
-              <div className="space-y-3 text-right">
-                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed text-right">
-                  در این جلسه آموزشی، مفاهیم بنیادین کتاب درسی به صورت خط‌به‌خط
-                  تدریس شده و نکات کلیدی آزمون‌های نهایی مورد تحلیل و بررسی قرار
-                  گرفته است.
-                </p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                  <div className="bg-card border border-border rounded-xl p-3.5 space-y-1 text-right">
-                    <h4 className="text-xs font-bold text-foreground">
-                      محورهای تدریس
-                    </h4>
-                    <p className="text-[11px] text-muted-foreground leading-relaxed text-right">
-                      تبیین تعاریف اولیه، حل تمرینات سطح‌بندی‌شده و تحلیل
-                      اشکالات متداول دانش‌آموزان.
-                    </p>
-                  </div>
-                  <div className="bg-card border border-border rounded-xl p-3.5 space-y-1 text-right">
-                    <h4 className="text-xs font-bold text-foreground">
-                      توصیه مطالعه
-                    </h4>
-                    <p className="text-[11px] text-muted-foreground leading-relaxed text-right">
-                      هم‌زمان با مشاهده ویدیو، نکات طلایی را در زبانه
-                      «یادداشت‌ها» ثبت نمایید.
-                    </p>
-                  </div>
-                </div>
-              </div>
+              <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed text-right">
+                توضیحاتی برای این جلسه ثبت نشده است.
+              </p>
             )}
           </div>
 
@@ -1042,7 +964,7 @@ export function WorkstationTabs({
               </h3>
             </div>
             <span className="text-[11px] text-muted-foreground">
-              ذخیره در حافظه محلی مرورگر
+              همگام‌سازی‌شده با حساب کاربری
             </span>
           </div>
 

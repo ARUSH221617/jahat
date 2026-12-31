@@ -1,3 +1,4 @@
+import { settleVerifiedOrder } from '@/lib/settle-order';
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import Zarinpal from "@/lib/zarinpal";
@@ -66,35 +67,7 @@ export async function GET(request: NextRequest) {
           if (zarinpal.wasVerifySuccessfull(verifyResponse)) {
             const refId = zarinpal.getRefID(verifyResponse) || "RECONCILED";
 
-            await db.order.update({
-              where: { id: order.id },
-              data: {
-                status: "SUCCESS",
-                paymentRefId: refId.toString(),
-              },
-            });
-
-            // Atomically increment coupon usage on verified reconciliation
-            if (order.couponCode && order.discountAmount > 0) {
-              const coupon = await db.coupon.findUnique({
-                where: { code: order.couponCode.trim().toUpperCase() },
-              });
-              if (coupon) {
-                const usageFilter =
-                  coupon.maxUses !== null
-                    ? { uses: { lt: coupon.maxUses } }
-                    : { maxUses: null };
-                await db.coupon.updateMany({
-                  where: {
-                    id: coupon.id,
-                    ...usageFilter,
-                  },
-                  data: { uses: { increment: 1 } },
-                });
-              }
-            }
-
-            reconciledCount++;
+            if (await settleVerifiedOrder(order, refId.toString())) reconciledCount++;
           }
         } catch (err) {
           console.warn(`Payment reconcile check failed for order ${order.id}:`, err);

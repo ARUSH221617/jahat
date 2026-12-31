@@ -1,4 +1,4 @@
-import { Achievement, AchievementConditionType, UserAchievement } from '@prisma/client';
+import { Achievement, AchievementConditionType, Prisma, UserAchievement } from '@prisma/client';
 import { prisma } from '../../database/index.js';
 
 export interface UserAchievementMetrics {
@@ -111,29 +111,50 @@ export interface GrantRewardsInput {
   gemsReward: number;
 }
 
+const dailyGemCap = 50;
+const tehranDate = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tehran' });
+
 /**
  * The single XP/gem grant in the codebase (upserts petState). Roadmap node
  * completion calls it on the transition into COMPLETED only (R12); do not
  * add a second implementation elsewhere.
  */
-export async function grantRewards({ userId, xpReward, gemsReward }: GrantRewardsInput) {
-  if (xpReward <= 0 && gemsReward <= 0) return;
+export function grantRewards(input: GrantRewardsInput, tx?: Prisma.TransactionClient) {
+  return tx ? creditRewards(tx, input) : prisma.$transaction((db) => creditRewards(db, input));
+}
 
-  await prisma.petState.upsert({
+async function creditRewards(
+  tx: Prisma.TransactionClient,
+  { userId, xpReward, gemsReward }: GrantRewardsInput
+) {
+  const xp = Math.max(0, xpReward);
+  if (xp === 0 && gemsReward <= 0) return { xp: 0, gems: 0 };
+  const now = new Date();
+  // The upsert takes the balance row's write lock before reading its daily counter.
+  const pet = await tx.petState.upsert({
     where: { userId },
     create: {
       userId,
-      currentXp: Math.max(0, xpReward),
-      gems: Math.max(0, gemsReward),
-      level: Math.floor(Math.max(0, xpReward) / 200) + 1,
-      lastActiveDate: new Date(),
+      currentXp: xp,
+      level: Math.floor(xp / 200) + 1,
+      lastActiveDate: now,
     },
     update: {
-      currentXp: { increment: Math.max(0, xpReward) },
-      gems: { increment: Math.max(0, gemsReward) },
-      lastActiveDate: new Date(),
+      currentXp: { increment: xp },
+      lastActiveDate: now,
     },
+    select: { earnedOn: true, earnedToday: true },
   });
+  const today = tehranDate.format(new Date());
+  const earned = pet.earnedOn === today ? pet.earnedToday : 0;
+  const gems = Math.min(Math.max(0, gemsReward), Math.max(0, dailyGemCap - earned));
+  if (gems > 0) {
+    await tx.petState.update({
+      where: { userId },
+      data: { gems: { increment: gems }, earnedOn: today, earnedToday: earned + gems },
+    });
+  }
+  return { xp, gems };
 }
 
 async function readUnlockedCodes(userId: string): Promise<string[]> {
@@ -182,48 +203,29 @@ export async function evaluateAndUnlockForUser(
     };
   }
 
-  const totalXpAwarded = candidates.reduce((sum, item) => sum + item.xpReward, 0);
-  const totalGemsAwarded = candidates.reduce((sum, item) => sum + item.gemsReward, 0);
-
-  await prisma.$transaction(async (tx) => {
-    await tx.userAchievement.createMany({
-      data: candidates.map((achievement) => ({
-        userId,
-        achievementId: achievement.id,
-      })),
-      skipDuplicates: true,
-    });
-
-    if (totalXpAwarded > 0 || totalGemsAwarded > 0) {
-      await tx.petState.upsert({
-        where: { userId },
-        create: {
-          userId,
-          currentXp: Math.max(0, totalXpAwarded),
-          gems: Math.max(0, totalGemsAwarded),
-          level: Math.floor(Math.max(0, totalXpAwarded) / 200) + 1,
-          lastActiveDate: new Date(),
-        },
-        update: {
-          currentXp: { increment: Math.max(0, totalXpAwarded) },
-          gems: { increment: Math.max(0, totalGemsAwarded) },
-          lastActiveDate: new Date(),
-        },
+  const { newlyUnlocked, rewards } = await prisma.$transaction(async (tx) => {
+    const newlyUnlocked: UnlockedAchievementResult[] = [];
+    for (const achievement of candidates) {
+      const created = await tx.userAchievement.createMany({
+        data: { userId, achievementId: achievement.id },
+        skipDuplicates: true,
       });
+      if (created.count) newlyUnlocked.push({ achievement, unlockedAt: new Date() });
     }
+    const rewards = await grantRewards({
+      userId,
+      xpReward: newlyUnlocked.reduce((sum, item) => sum + item.achievement.xpReward, 0),
+      gemsReward: newlyUnlocked.reduce((sum, item) => sum + item.achievement.gemsReward, 0),
+    }, tx);
+    return { newlyUnlocked, rewards };
   });
-
-  const now = new Date();
-  const newlyUnlocked: UnlockedAchievementResult[] = candidates.map(
-    (achievement) => ({ achievement, unlockedAt: now })
-  );
 
   return {
     metrics,
     newlyUnlocked,
     unlockedAchievements: await readUnlockedCodes(userId),
-    totalXpAwarded,
-    totalGemsAwarded,
+    totalXpAwarded: rewards.xp,
+    totalGemsAwarded: rewards.gems,
   };
 }
 
@@ -250,35 +252,23 @@ export async function grantAchievementToUser(
     throw new Error('ACHIEVEMENT_NOT_FOUND');
   }
 
-  const existing = await prisma.userAchievement.findUnique({
-    where: {
-      userId_achievementId: { userId, achievementId: achievement.id },
-    },
-  });
-
-  if (existing) {
+  return prisma.$transaction(async (tx) => {
+    const created = await tx.userAchievement.createMany({
+      data: { userId, achievementId: achievement.id },
+      skipDuplicates: true,
+    });
+    const rewards = created.count
+      ? await grantRewards({
+          userId,
+          xpReward: achievement.xpReward,
+          gemsReward: achievement.gemsReward,
+        }, tx)
+      : { xp: 0, gems: 0 };
     return {
       achievement,
-      alreadyUnlocked: true,
-      totalXpAwarded: 0,
-      totalGemsAwarded: 0,
+      alreadyUnlocked: created.count === 0,
+      totalXpAwarded: rewards.xp,
+      totalGemsAwarded: rewards.gems,
     };
-  }
-
-  await grantRewards({
-    userId,
-    xpReward: achievement.xpReward,
-    gemsReward: achievement.gemsReward,
   });
-
-  await prisma.userAchievement.create({
-    data: { userId, achievementId: achievement.id },
-  });
-
-  return {
-    achievement,
-    alreadyUnlocked: false,
-    totalXpAwarded: achievement.xpReward,
-    totalGemsAwarded: achievement.gemsReward,
-  };
 }

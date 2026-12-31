@@ -2,6 +2,10 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  ...(process.env.STUDENT_TEST_DB === "local-spec008" && {
+    distDir: ".next/student-test",
+    devIndicators: false,
+  }),
   productionBrowserSourceMaps: true,
   serverExternalPackages: ["bullmq", "ioredis"],
   /* config options here */

@@ -41,6 +41,18 @@ export const courseFields: FieldDefinition[] = [
       apiEndpoint: "/api/admin/content-categories",
     },
   },
+  {
+    name: "tags",
+    label: "هشتگ‌ها و برچسب‌های دوره",
+    type: "relation-badges",
+    gridCols: 2,
+    relationOptionsFetchUrl: "/api/admin/product-tags",
+    inlineCreation: {
+      title: "هشتگ",
+      placeholderName: "مثلاً: ریاضی، کنکور، پایه هفتم",
+      apiEndpoint: "/api/admin/product-tags",
+    },
+  },
   { name: "thumbnail", label: "تصویر شاخص دوره (کاور)", type: "image" },
   { name: "targetAudience", label: "این دوره مناسب چه کسانی است؟", type: "editor" },
   { name: "videoUrl", label: "ویدیوی معرفی و تیزر دوره", type: "video" },

@@ -1,3 +1,4 @@
+import { entitledOrder } from "@/lib/enrollment";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { redirect } from "next/navigation";
@@ -45,7 +46,7 @@ export default async function LearnRootPage({
     const orders = await db.order.findMany({
       where: {
         userId,
-        status: "SUCCESS",
+        ...entitledOrder,
       },
       include: {
         items: {

@@ -73,6 +73,11 @@ enum VoteType {
 }
 
 model User {
+  learningClaims LearningClaim[]
+  gemEntries GemEntry[]
+  learningPreferences Json?
+  reviewCards ReviewCard[]
+  viewEvents  ViewEvent[]
   id                   String              @id @default(cuid())
   name                 String?
   avatar               String?
@@ -83,6 +88,7 @@ model User {
   updatedAt            DateTime            @updatedAt
   certificates         Certificate[]
   chats                Chat[]
+  chatReadStates       ChatReadState[]
   courses              Course[]
   documents            Document[]
   orders               Order[]
@@ -234,6 +240,19 @@ model Chat {
   messages    Message[]
   streams     Stream[]
   votes       Vote[]
+  readStates  ChatReadState[]
+}
+
+model ChatReadState {
+  chatId      String
+  userId      String
+  readThrough DateTime
+  messageId   String
+  chat        Chat     @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([chatId, userId])
+  @@index([userId])
 }
 
 model Message {
@@ -245,6 +264,8 @@ model Message {
   createdAt   DateTime @default(now())
   chat        Chat     @relation(fields: [chatId], references: [id], onDelete: Cascade)
   votes       Vote[]
+
+  @@index([chatId, createdAt, id])
 }
 
 model Vote {
@@ -499,6 +520,8 @@ model CourseLesson {
   roadmapNodes           RoadmapNode[]
   lessonNotes            LessonNote[]
   interactiveCheckpoints InteractiveCheckpoint[]
+  createdAt              DateTime                @default(now())
+  updatedAt              DateTime                @default(now()) @updatedAt
 }
 
 model LessonNote {
@@ -1105,6 +1128,7 @@ model ExamExitEvent {
 }
 
 model QuestionAnswer {
+  paper ExamPaper?
   id             String         @id @default(cuid())
   submissionId   String
   questionId     String
@@ -1244,6 +1268,13 @@ model UserNodeProgress {
 }
 
 model PetState {
+  energy Int @default(85)
+  hungerLevel Int @default(25)
+  happiness Int @default(70)
+  bond Int @default(0)
+  equipped String?
+  earnedOn String?
+  earnedToday Int @default(0)
   id             String    @id @default(cuid())
   userId         String    @unique
   name           String    @default("سیمرغ")
@@ -1335,3 +1366,101 @@ model BackupJob {
   @@index([startedAt])
 }
 
+
+model ReviewCard {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questionId String?
+  front String
+  back String
+  box Int @default(0)
+  revision Int @default(0)
+  dueAt DateTime @default(now())
+  recalls Recall[]
+  @@unique([userId, questionId])
+  @@index([userId, dueAt])
+}
+
+model Recall {
+  id String @id @default(cuid())
+  cardId String
+  card ReviewCard @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  remembered Boolean
+  createdAt DateTime @default(now())
+  @@index([cardId])
+}
+model LearningClaim {
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  key String
+  createdAt DateTime @default(now())
+  @@id([userId,key])
+}
+
+model GemEntry {
+  id BigInt @id @default(autoincrement())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  delta Int
+  balance Int
+  createdAt DateTime @default(now())
+  @@index([userId,createdAt])
+}
+model ExamPaper {
+  submissionId String
+  questionId String
+  image Bytes
+  answer QuestionAnswer @relation(fields: [submissionId,questionId], references: [submissionId,questionId], onDelete: Cascade)
+  @@id([submissionId,questionId])
+}
+
+enum ViewEntityType {
+  COURSE
+  LESSON
+  POST
+  BOOK
+  PODCAST
+  PRODUCT
+  PAGE
+}
+
+model ViewEvent {
+  id          String         @id @default(cuid())
+  entityType  ViewEntityType
+  entityId    String
+  routePath   String
+  queryString String?
+  source      String?
+  referrer    String?
+  userId      String?
+  sessionId   String?
+  ipHash      String?
+  userAgent   String?
+  deviceType  String?
+  country     String?
+  metadata    Json?
+  viewedAt    DateTime       @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId, viewedAt(sort: Desc)])
+  @@index([userId, viewedAt(sort: Desc)])
+  @@index([entityType, entityId, userId, viewedAt(sort: Desc)])
+  @@index([entityType, entityId, sessionId, viewedAt(sort: Desc)])
+  @@index([routePath, viewedAt(sort: Desc)])
+  @@index([viewedAt(sort: Desc)])
+}
+
+model EntityViewStat {
+  id           String         @id @default(cuid())
+  entityType   ViewEntityType
+  entityId     String
+  totalViews   Int            @default(0)
+  uniqueViews  Int            @default(0)
+  lastViewedAt DateTime?
+  updatedAt    DateTime       @updatedAt
+
+  @@unique([entityType, entityId])
+  @@index([entityType, totalViews(sort: Desc)])
+}

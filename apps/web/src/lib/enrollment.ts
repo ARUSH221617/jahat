@@ -1,5 +1,17 @@
 import { db } from "@/lib/db";
 
+// Native checkout uses COMPLETED for free enrollment and verified gateway returns.
+export const entitledOrder = {
+  OR: [
+    { status: { in: ["SUCCESS", "PAID"] } },
+    { status: "COMPLETED", priceAfterDiscount: 0 },
+    {
+      status: "COMPLETED",
+      paymentRefId: { not: null },
+      NOT: [{ paymentRefId: { startsWith: "DEV_REF_" } }, { paymentRefId: "" }, {paymentRefId:"undefined"}],
+    },
+  ],
+};
 /**
  * Checks if a user has an active, paid enrollment for a given course ID,
  * including direct course purchase, bundle purchase, or admin privileges.
@@ -16,7 +28,7 @@ export async function checkUserCourseAccess(
   const directOrder = await db.order.findFirst({
     where: {
       userId,
-      status: { in: ["SUCCESS", "PAID"] },
+      ...entitledOrder,
       items: {
         some: {
           product: {
@@ -34,7 +46,7 @@ export async function checkUserCourseAccess(
   const bundleOrder = await db.order.findFirst({
     where: {
       userId,
-      status: { in: ["SUCCESS", "PAID"] },
+      ...entitledOrder,
       items: {
         some: {
           product: {
@@ -71,7 +83,7 @@ export async function checkUserOwnedProducts(
   const paidOrders = await db.order.findMany({
     where: {
       userId,
-      status: { in: ["SUCCESS", "PAID"] },
+      ...entitledOrder,
     },
     select: {
       items: {
@@ -166,7 +178,7 @@ export async function getUserTotalAccessibleCoursesCount(userId: string): Promis
   const paidOrders = await db.order.findMany({
     where: {
       userId,
-      status: { in: ["SUCCESS", "PAID"] },
+      ...entitledOrder,
     },
     select: {
       items: {

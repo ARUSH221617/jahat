@@ -1,4 +1,5 @@
-﻿import { FastifyInstance, FastifyPluginAsync } from 'fastify';
+﻿import { canTakeExam } from '../courses/student-access.js';
+import { FastifyInstance, FastifyPluginAsync } from 'fastify';
 import {
   ExamDifficulty,
   ExamType,
@@ -405,6 +406,10 @@ export const examRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
         return reply.status(403).send({ error: 'FORBIDDEN', message: 'دسترسی به این پاسخنامه مجاز نیست' });
       }
 
+      if (!isAdmin && !submission.submittedAt) {
+        return reply.status(409).send({ error: 'ATTEMPT_IN_PROGRESS' });
+      }
+
       const answersByQuestion = new Map(
         (submission.answers || []).map((a) => [a.questionId, a])
       );
@@ -696,6 +701,9 @@ export const examRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
       const role = request.authUser?.role?.toUpperCase() ?? '';
       const canSeeAnswers = ['ADMIN', 'SUPER_WRITER', 'WRITER'].includes(role);
 
+      if (!canSeeAnswers && (!request.authUser || !(await canTakeExam(request.authUser.id, exam)))) {
+        return reply.code(403).send({ error: 'EXAM_ACCESS_DENIED' });
+      }
       const formattedQuestions = (exam.questions || []).map((q) => ({
         id: q.id,
         examId: q.examId,
@@ -745,12 +753,17 @@ export const examRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
         return reply.status(404).send({ error: 'EXAM_NOT_FOUND', message: 'آزمون مورد نظر یافت نشد' });
       }
 
-      let submission = await prisma.examSubmission.findFirst({
-        where: { examId: id, userId, submittedAt: null },
-        orderBy: { startedAt: 'desc' },
-      });
+      if (!(await canTakeExam(userId, exam))) return reply.code(403).send({ error: 'EXAM_ACCESS_DENIED' });
+      const submission = await prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`
+          SELECT id FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE
+        `;
+        const active = await tx.examSubmission.findFirst({
+          where: { examId: id, userId, submittedAt: null },
+          orderBy: { startedAt: 'desc' },
+        });
+        if (active) return active;
 
-      if (!submission) {
         const bossPool = Object.values(PredefinedBossType);
         const diffPool = Object.values(ExamDifficulty);
         const assignedBoss = exam.isRandomBoss
@@ -760,7 +773,7 @@ export const examRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
           ? diffPool[Math.floor(Math.random() * diffPool.length)]
           : exam.difficulty;
 
-        submission = await prisma.examSubmission.create({
+        return tx.examSubmission.create({
           data: {
             examId: id,
             userId,
@@ -768,7 +781,7 @@ export const examRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
             assignedDiff,
           },
         });
-      }
+      });
 
       return {
         submissionId: submission.id,
@@ -915,6 +928,9 @@ export const examRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
           };
         }
 
+        if (!(await canTakeExam(userId, exam))) {
+          return { statusCode: 403, payload: { error: 'EXAM_ACCESS_DENIED' } };
+        }
         if (!submissionId && tokenCacheKey) {
           submissionId = submissionTokenCache.get(tokenCacheKey);
           if (!submissionId && submissionToken && submissionToken.startsWith(`${id}:`)) {
@@ -1035,7 +1051,11 @@ export const examRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
         }
 
         const answerMap = new Map<string, any>();
-        for (const item of rawAnswers) {
+        // After the server deadline only answers saved before expiry may count.
+        const deadline = exam.durationMin > 0 ? existingSubmission.startedAt.getTime() + exam.durationMin * 60_000 : Infinity;
+        const expired = Date.now() >= deadline;
+        const acceptedAnswers = expired ? existingSubmission.answers : rawAnswers;
+        for (const item of acceptedAnswers) {
           if (item && item.questionId != null) {
             answerMap.set(String(item.questionId), item);
           }
@@ -1113,7 +1133,7 @@ export const examRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
         }
 
         const resolvedSubmissionId = existingSubmission.id;
-        const updatedSubmission = await prisma.$transaction(async (tx) => {
+        const finalization = await prisma.$transaction(async (tx) => {
           const locked = await lockExamSubmission(tx, resolvedSubmissionId);
           if (!locked || locked.submittedAt) return null;
           const exitPenaltyApplied = (await tx.examExitEvent.count({
@@ -1148,7 +1168,25 @@ export const examRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
             });
           }
 
-          return tx.examSubmission.update({
+          let rewards = { xp: 0, gems: 0 };
+          if (isPassed) {
+            const priorPass = await tx.examSubmission.findFirst({
+              where: { userId, examId: exam.id, isPassed: true, submittedAt: { not: null } },
+              select: { id: true },
+            });
+            const claim = await tx.learningClaim.createMany({
+              data: { userId, key: 'exam:' + exam.id },
+              skipDuplicates: true,
+            });
+            if (!priorPass && claim.count) {
+              rewards = await grantRewards({
+                userId,
+                xpReward: exam.xpReward,
+                gemsReward: exam.type === ExamType.BOSS_BATTLE ? 10 : 0,
+              }, tx);
+            }
+          }
+          const submission = await tx.examSubmission.update({
             where: { id: resolvedSubmissionId },
             data: {
               totalScore: percentage,
@@ -1160,27 +1198,20 @@ export const examRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
               submittedAt: new Date(),
             },
           });
+          return { submission, rewards };
         });
 
-        if (!updatedSubmission) {
+        if (!finalization) {
           return {
             statusCode: 409,
             payload: { error: 'SUBMISSION_ALREADY_FINALIZED', message: 'این پاسخنامه قبلاً ثبت شده است.' },
           };
         }
+        const { submission: updatedSubmission, rewards } = finalization;
         const { totalScore: percentage, isPassed, bossDefeated, feedback, exitPenaltyApplied } = updatedSubmission;
-        const xpEarned = isPassed ? exam.xpReward : 0;
-        const gemsEarned = bossDefeated ? 10 : 0;
+        const { xp: xpEarned, gems: gemsEarned } = rewards;
         if (exitPenaltyApplied) {
           for (const item of questionFeedbacks) item.earnedScore = 0;
-        }
-
-        if (isPassed && (xpEarned > 0 || gemsEarned > 0)) {
-          await grantRewards({
-            userId,
-            xpReward: xpEarned,
-            gemsReward: gemsEarned,
-          });
         }
 
         if (tokenCacheKey) {

@@ -136,3 +136,28 @@ export function parseJalaliDateTime(
     return null;
   }
 }
+
+export function formatPersianRelativeDate(dateInput?: Date | string | null): string {
+  if (!dateInput) return "";
+  const date = typeof dateInput === "string" ? new Date(dateInput) : dateInput;
+  if (Number.isNaN(date.getTime())) return "";
+
+  const diffMs = Date.now() - date.getTime();
+  if (diffMs < 0) return date.toLocaleDateString("fa-IR");
+
+  const diffMinutes = Math.floor(diffMs / 60000);
+  if (diffMinutes < 1) return "همین الان";
+  if (diffMinutes < 60) return `${diffMinutes.toLocaleString("fa-IR")} دقیقه پیش`;
+
+  const diffHours = Math.floor(diffMinutes / 60);
+  if (diffHours < 24) return `${diffHours.toLocaleString("fa-IR")} ساعت پیش`;
+
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays === 1) return "دیروز";
+  if (diffDays < 30) return `${diffDays.toLocaleString("fa-IR")} روز پیش`;
+
+  const diffMonths = Math.floor(diffDays / 30);
+  if (diffMonths < 12) return `${diffMonths.toLocaleString("fa-IR")} ماه پیش`;
+
+  return date.toLocaleDateString("fa-IR");
+}

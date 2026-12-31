@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
       const course = await db.course.findUnique({
         where: { id },
         include: {
-          product: true,
+          product: { include: { tags: { select: { id: true, name: true, slug: true } } } },
           instructor: true,
           grade: true,
           category: true,
@@ -74,6 +74,7 @@ export async function GET(request: NextRequest) {
         instructor: course.instructor,
         category: course.category?.name || "Unknown",
         categoryId: course.categoryId || (course.category ? course.category.id : ""),
+        tags: course.product?.tags?.map((t) => t.id) || [],
         targetAudience: course.targetAudience,
         features: featuresList,
         videoUrl: course.videoUrl,
@@ -108,7 +109,7 @@ export async function GET(request: NextRequest) {
       take: limit,
       orderBy: { product: { createdAt: "desc" } },
       include: {
-        product: true,
+        product: { include: { tags: { select: { id: true, name: true, slug: true } } } },
         instructor: true,
         grade: true,
         category: true,
@@ -162,6 +163,7 @@ export async function GET(request: NextRequest) {
         instructor: c.instructor,
         category: c.category?.name || "Unknown",
         categoryId: c.categoryId || (c.category ? c.category.id : ""),
+        tags: c.product?.tags?.map((t) => t.id) || [],
         features: featuresList,
         currency,
         createdAt: c.product?.createdAt || new Date(),
@@ -236,8 +238,13 @@ export async function POST(request: NextRequest) {
       selectedComments,
       ratingMode,
       manualRating,
+      tags,
       chapters
     } = result.data;
+
+    const tagIds = Array.isArray(tags)
+      ? tags.map((t) => (typeof t === "string" ? t : t.id)).filter(Boolean)
+      : undefined;
 
     let instructorId = rawInstructorId?.trim() ? rawInstructorId.trim() : undefined;
     if (!instructorId) {
@@ -283,6 +290,9 @@ export async function POST(request: NextRequest) {
         price,
         thumbnail: thumbnail || "",
         type: "COURSE",
+        ...(tagIds && tagIds.length > 0
+          ? { tags: { connect: tagIds.map((tagId) => ({ id: tagId })) } }
+          : {}),
       }
     });
 
@@ -440,8 +450,13 @@ export async function PUT(request: NextRequest) {
       selectedComments,
       ratingMode,
       manualRating,
+      tags,
       chapters
     } = result.data;
+
+    const tagIds = Array.isArray(tags)
+      ? tags.map((t) => (typeof t === "string" ? t : t.id)).filter(Boolean)
+      : undefined;
 
     // Fetch existing course to get productId and current product details
     const existingCourse = await db.course.findUnique({
@@ -470,6 +485,9 @@ export async function PUT(request: NextRequest) {
         description: description || undefined,
         price: price !== undefined ? price : undefined,
         thumbnail: thumbnail || undefined,
+        ...(tagIds !== undefined
+          ? { tags: { set: tagIds.map((tagId) => ({ id: tagId })) } }
+          : {}),
       }
     });
 

@@ -18,6 +18,7 @@ export default function DashboardNav() {
   const pathname = usePathname();
 
   const navItems = [
+    { href: "/learn", label: "خانه یادگیری", icon: BookOpen },
     { href: "/dashboard", label: "داشبورد / خلاصه", icon: User },
     { href: "/dashboard/courses", label: "دوره‌های آموزشی من", icon: BookOpen },
     { href: "/dashboard/certificates", label: "گواهی‌نامه‌ها / مدارک", icon: Award },

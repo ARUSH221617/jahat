@@ -443,6 +443,22 @@ export function VideoPlayer({
                 }
                 break;
               case Hls.ErrorTypes.MEDIA_ERROR:
+                if (data.details === Hls.ErrorDetails.MANIFEST_INCOMPATIBLE_CODECS_ERROR) {
+                  console.error(
+                    "Unrecoverable HLS incompatible codecs error:",
+                    data
+                  );
+                  setError(
+                    "مرورگر شما از کدک‌های این ویدیو (H.264 / AAC) پشتیبانی نمی‌کند. لطفاً از مرورگر Chrome، Edge، Firefox یا Safari به‌روز استفاده کنید."
+                  );
+                  setIsPlaying(false);
+                  setIsBuffering(false);
+                  hls.destroy();
+                  if (hlsRef.current === hls) {
+                    hlsRef.current = null;
+                  }
+                  break;
+                }
                 mediaErrorCountRef.current++;
                 if (
                   data.details === "fragParsingError" ||

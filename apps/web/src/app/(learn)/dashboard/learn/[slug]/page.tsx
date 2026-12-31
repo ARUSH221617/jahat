@@ -1,3 +1,4 @@
+import { entitledOrder } from "@/lib/enrollment";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { redirect } from "next/navigation";
@@ -11,6 +12,7 @@ import type {
   EnrolledCourseItem,
   SerializedTranscriptChunk,
   SerializedVideoChapter,
+  CourseTagItem,
 } from "@/components/learn/types";
 
 export const dynamic = "force-dynamic";
@@ -21,6 +23,7 @@ export type {
   EnrolledCourseItem,
   SerializedTranscriptChunk,
   SerializedVideoChapter,
+  CourseTagItem,
 };
 
 export default async function LearnSlugPage({
@@ -71,15 +74,15 @@ export default async function LearnSlugPage({
       id: c.id,
       title: c.product?.title || "دوره آموزشی",
       slug: c.product?.slug || c.id,
-      thumbnail: c.product?.thumbnail || "/images/math_course_card.jpg",
-      instructorName: "موسسه آموزشی جهت",
+      thumbnail: c.product?.thumbnail || "",
+      instructorName: c.instructor?.name || "موسسه آموزشی جهت",
       duration: c.duration || "",
     }));
   } else {
     const orders = await db.order.findMany({
       where: {
         userId,
-        status: "SUCCESS",
+        ...entitledOrder,
       },
       include: {
         items: {
@@ -115,8 +118,8 @@ export default async function LearnSlugPage({
         id: course.id,
         title: product.title,
         slug: product.slug || product.id,
-        thumbnail: product.thumbnail || "/images/math_course_card.jpg",
-        instructorName: "موسسه آموزشی جهت",
+        thumbnail: product.thumbnail || "",
+        instructorName: course.instructor?.name || "موسسه آموزشی جهت",
         duration: course.duration || "",
       });
     };
@@ -221,6 +224,15 @@ export default async function LearnSlugPage({
           title: true,
           description: true,
           thumbnail: true,
+          createdAt: true,
+          updatedAt: true,
+          tags: {
+            select: {
+              id: true,
+              name: true,
+              slug: true,
+            },
+          },
         },
       },
       instructor: {
@@ -251,6 +263,9 @@ export default async function LearnSlugPage({
                   startTime: true,
                   endTime: true,
                 },
+              },
+              interactiveCheckpoints: {
+                orderBy: { timestampSec: "asc" },
               },
             },
           },
@@ -290,6 +305,39 @@ export default async function LearnSlugPage({
     });
   }
 
+  // 4b. Fetch aggregated view counts from global EntityViewStat
+  const viewsMap = new Map<string, number>();
+  if (allLessonIds.length > 0 && (db as any).entityViewStat) {
+    try {
+      const viewStats = await (db as any).entityViewStat.findMany({
+        where: {
+          entityType: "LESSON",
+          entityId: { in: allLessonIds },
+        },
+        select: {
+          entityId: true,
+          totalViews: true,
+        },
+      });
+      for (const stat of viewStats) {
+        viewsMap.set(stat.entityId, stat.totalViews ?? 0);
+      }
+    } catch (err) {
+      console.warn("Could not load entityViewStat (migration pending?):", err);
+    }
+  }
+
+  const courseTags: CourseTagItem[] = (courseData.product?.tags || []).map((t) => ({
+    id: t.id,
+    name: t.name,
+    slug: t.slug,
+  }));
+
+  const fallbackCourseDate =
+    courseData.product?.updatedAt?.toISOString() ||
+    courseData.product?.createdAt?.toISOString() ||
+    null;
+
   // 5. Structure chapters and lessons
   const serializedChapters: SerializedChapter[] = courseData.chapters.map(
     (chap) => ({
@@ -297,7 +345,7 @@ export default async function LearnSlugPage({
       title: chap.title,
       description: chap.description,
       order: chap.order,
-      lessons: chap.lessons.map((les) => {
+      lessons: chap.lessons.map((les: any) => {
         const prog = progressMap.get(les.id);
         return {
           id: les.id,
@@ -312,8 +360,23 @@ export default async function LearnSlugPage({
           completed: prog?.completed || false,
           progress: prog?.progress || 0,
           currentTime: prog?.currentTime || 0,
+          viewsCount: viewsMap.get(les.id) ?? 0,
+          createdAt: les.createdAt ? new Date(les.createdAt).toISOString() : fallbackCourseDate,
+          updatedAt: les.updatedAt ? new Date(les.updatedAt).toISOString() : fallbackCourseDate,
           transcriptChunks: les.transcriptChunks || [],
           videoChapters: les.videoChapters || [],
+          checkpoints: Array.isArray(les.interactiveCheckpoints)
+            ? les.interactiveCheckpoints.map((cp: any) => ({
+                id: cp.id,
+                timestampSec: cp.timestampSec,
+                title: cp.title || undefined,
+                question: cp.question,
+                options: Array.isArray(cp.options) ? cp.options : [],
+                correctIndex: typeof cp.correctIndex === "number" ? cp.correctIndex : 0,
+                explanation: cp.explanation || undefined,
+                isRequired: Boolean(cp.isRequired),
+              }))
+            : [],
         };
       }),
     })
@@ -338,8 +401,10 @@ export default async function LearnSlugPage({
 
   const userMobile = userRecord?.mobile || (session?.user as any)?.mobile || "";
   const userName = userRecord?.name || session?.user?.name || "کاربر جهت";
-  const userAvatar = userRecord?.avatar || (session?.user as any)?.avatar || (session?.user as any)?.image || "";
-  const instructorName = "موسسه آموزشی جهت";
+  const userAvatar =
+    userRecord?.avatar || (session?.user as any)?.avatar || (session?.user as any)?.image || "";
+  const instructorName =
+    courseData.instructor?.name || targetCourse.instructorName || "موسسه آموزشی جهت";
 
   return (
     <LearnDashboardClient
@@ -348,6 +413,7 @@ export default async function LearnSlugPage({
       activeCourseSlug={targetCourse.slug}
       courseTitle={courseData.product?.title || targetCourse.title}
       courseDescription={courseData.product?.description || null}
+      courseTags={courseTags}
       instructorName={instructorName}
       chapters={serializedChapters}
       initialLessonId={initialLessonId}

@@ -76,7 +76,7 @@ function formatPetState(
     id: string;
     name: string;
     currentXp: number;
-    lastActiveDate: Date | null;
+    energy: number; hungerLevel: number; bond: number; happiness: number; lastActiveDate: Date | null;
     updatedAt: Date;
   },
   overrides: {
@@ -98,8 +98,8 @@ function formatPetState(
     level,
     currentXp: petState.currentXp,
     requiredXpForNextStage,
-    hungerLevel: overrides.hungerLevel ?? 25,
-    energy: overrides.energy ?? 85,
+    hungerLevel: petState.hungerLevel,
+    energy: petState.energy, bond: petState.bond, happiness: petState.happiness,
     activeSkin: overrides.activeSkin || 'cyber_gold',
     activeHat: overrides.activeHat || 'wizard_hat',
     lastInteractedAt: (
@@ -140,20 +140,12 @@ export const gamificationRoutes: FastifyPluginAsync = async (fastify: FastifyIns
         ]);
 
       const totalDefeatedBosses = submissions.filter((s) => s.bossDefeated).length;
-      const examScoreSum = submissions.reduce((acc, s) => acc + (s.totalScore || 0), 0);
-      const achievementXp = petState?.currentXp ?? 0;
-      const totalXp = Math.max(
-        350,
-        completedLessons * 50 +
-          Math.round(examScoreSum) +
-          totalDefeatedBosses * 150 +
-          achievementXp
-      );
+      const totalXp = petState?.currentXp ?? 0;
       const currentLevel = Math.max(1, Math.floor(totalXp / 200) + 1);
       const levelMinXp = (currentLevel - 1) * 200;
       const levelMaxXp = currentLevel * 200;
       const coins = 200 + completedLessons * 15 + totalDefeatedBosses * 30;
-      const gems = 20 + totalDefeatedBosses * 10 + (petState?.gems ?? 0);
+      const gems = petState?.gems ?? 0;
       const streakDays = petState?.streakDays ?? 0;
       const isStreakActiveToday = petState?.lastActiveDate
         ? isSameCalendarDay(new Date(petState.lastActiveDate), new Date())
@@ -455,7 +447,7 @@ export const gamificationRoutes: FastifyPluginAsync = async (fastify: FastifyIns
     async (request, reply) => {
       const userId = request.authUser!.id;
       const body = (request.body as any) || {};
-      const { action = 'INTERACT', newMood, bonusXp, skin, hat, intensity = 1, name } = body;
+      const { action = 'INTERACT', newMood, skin, hat, name } = body;
       const actionUpper = String(action).toUpperCase();
       const sanitizedName =
         typeof name === 'string' ? name.trim().slice(0, 24) : undefined;
@@ -470,50 +462,30 @@ export const gamificationRoutes: FastifyPluginAsync = async (fastify: FastifyIns
       // Only the RENAME action may change the pet name; other actions ignore it.
       const renameTo = actionUpper === 'RENAME' ? sanitizedName : undefined;
 
-      const xpEarned =
-        actionUpper === 'MOOD' || actionUpper === 'CUSTOMIZE' || actionUpper === 'RENAME'
-          ? 0
-          : typeof bonusXp === 'number' && Number.isFinite(bonusXp) && bonusXp >= 0
-            ? Math.min(Math.round(bonusXp), 100)
-            : Math.max(1, Math.min(Math.round(Number(intensity) || 1), 10)) * 10;
-
-      const energy = actionUpper === 'FEED' || actionUpper === 'SLEEP' ? 95 : 85;
-      const hungerLevel = actionUpper === 'FEED' ? 10 : 25;
-
+      // Care cannot mint XP. Learning rewards come from verified activities.
+      const xpEarned = 0;
       const updatedPetState = await prisma.$transaction(async (tx) => {
-        const upserted = await tx.petState.upsert({
+        const current = await tx.petState.upsert({
           where: { userId },
-          create: {
-            userId,
-            name: renameTo || 'جهت‌یار',
-            level: getPetLevel(xpEarned),
-            currentXp: xpEarned,
-            gems: 0,
-            streakDays: 0,
-            lastActiveDate: new Date(),
-          },
-          update: {
-            ...(xpEarned > 0 ? { currentXp: { increment: xpEarned } } : {}),
-            ...(renameTo ? { name: renameTo } : {}),
-            lastActiveDate: new Date(),
+          create: { userId, name: renameTo || 'جهت‌یار', lastActiveDate: new Date() },
+          update: { lastActiveDate: new Date(), ...(renameTo ? { name: renameTo } : {}) },
+        });
+        const play = ['PLAY','TRAIN'].includes(actionUpper) && current.energy >= 10;
+        const feed = actionUpper === 'FEED' && current.hungerLevel > 0;
+        const sleep = actionUpper === 'SLEEP' && current.energy < 100;
+        return tx.petState.update({
+          where: { userId },
+          data: {
+            level: getPetLevel(current.currentXp),
+            energy: sleep ? 100 : current.energy - (play ? 10 : 0),
+            hungerLevel: Math.max(0, Math.min(100, current.hungerLevel + (play ? 10 : feed ? -20 : 0))),
+            happiness: Math.min(100, current.happiness + (play ? 5 : feed ? 2 : 0)),
+            bond: current.bond + (play || feed || sleep ? 1 : 0),
           },
         });
-
-        const nextLevel = getPetLevel(upserted.currentXp);
-        if (upserted.level !== nextLevel) {
-          return tx.petState.update({
-            where: { userId },
-            data: { level: nextLevel },
-          });
-        }
-
-        return upserted;
       });
-
       const pet = formatPetState(updatedPetState, {
         mood: newMood || 'HAPPY',
-        hungerLevel,
-        energy,
         activeSkin: skin || 'cyber_gold',
         activeHat: hat || 'wizard_hat',
       });
@@ -524,7 +496,7 @@ export const gamificationRoutes: FastifyPluginAsync = async (fastify: FastifyIns
         pet,
         xpEarned,
         xpGained: xpEarned,
-        newEnergy: energy,
+        newEnergy: pet.energy,
         message: 'جهت‌یار از تعامل با شما انرژی گرفت!',
       };
     }
@@ -560,45 +532,23 @@ export const gamificationRoutes: FastifyPluginAsync = async (fastify: FastifyIns
     },
     async (request, reply) => {
       const userId = request.authUser!.id;
-      const { bossKey, nodeId, answers = [] } = (request.body as any) || {};
-
-      // Calculate score based on answers (default simulation: >= 75% passes)
-      const totalQuestions = Math.max(1, answers.length);
-      const correctCount = answers.length; // Simulated passed answers
-      const score = Math.round((correctCount / totalQuestions) * 100);
-      const bossDefeated = score >= 75;
-
-      const earnedXp = bossDefeated ? 500 : 50;
-      const earnedGems = bossDefeated ? 10 : 0;
-      const damageDealt = bossDefeated ? 100 : score;
-
-      // Update or create PetState in database
-      const pet = await prisma.petState.upsert({
-        where: { userId },
-        create: {
-          userId,
-          currentXp: earnedXp,
-          gems: earnedGems,
-          level: Math.floor(earnedXp / 200) + 1,
-          lastActiveDate: new Date(),
+      const { bossKey, nodeId } = request.body as { bossKey: string; nodeId?: string };
+      // Only the exam submission route grades answers and credits the account.
+      const submission = await prisma.examSubmission.findFirst({
+        where: {
+          userId, submittedAt: { not: null },
+          exam: { type: 'BOSS_BATTLE', ...(nodeId
+            ? { roadmapNodes: { some: { id: nodeId } } }
+            : { id: bossKey }) },
         },
-        update: {
-          currentXp: { increment: earnedXp },
-          gems: { increment: earnedGems },
-          lastActiveDate: new Date(),
-        },
+        orderBy: { submittedAt: 'desc' },
       });
-
-      const petLeveledUp = pet.currentXp >= pet.level * 200;
-      const newPetLevel = petLeveledUp ? pet.level + 1 : pet.level;
-
-      if (petLeveledUp) {
-        await prisma.petState.update({
-          where: { userId },
-          data: { level: newPetLevel },
-        });
-      }
-
+      if (!submission) return reply.code(409).send({ error: 'BOSS_SUBMISSION_REQUIRED' });
+      const pet = await prisma.petState.findUnique({ where: { userId } });
+      const { bossDefeated, totalScore: score } = submission;
+      const damageDealt = bossDefeated ? 100 : score;
+      const earnedXp = 0, earnedGems = 0, petLeveledUp = false;
+      const newPetLevel = getPetLevel(pet?.currentXp ?? 0);
       return {
         success: true,
         data: {

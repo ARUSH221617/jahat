@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { checkUserCourseAccess } from "@/lib/enrollment";
 
 export async function POST(request: NextRequest) {
   try {
@@ -36,45 +37,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Lesson not found" }, { status: 404 });
     }
 
-    const role = (session.user as any)?.role?.toUpperCase();
+    const role = session.user.role?.toUpperCase();
     const isAdmin = role === "ADMIN";
-
-    if (!isAdmin) {
-      const courseId = lesson.chapter.courseId;
-      const hasOrder = await db.order.findFirst({
-        where: {
-          userId,
-          status: "SUCCESS",
-          items: {
-            some: {
-              OR: [
-                {
-                  product: {
-                    courses: { some: { id: courseId } },
-                  },
-                },
-                {
-                  product: {
-                    bundleItems: {
-                      some: {
-                        courses: { some: { id: courseId } },
-                      },
-                    },
-                  },
-                },
-              ],
-            },
-          },
-        },
-        select: { id: true },
-      });
-
-      if (!hasOrder) {
-        return NextResponse.json(
-          { error: "Forbidden: You are not enrolled in this course" },
-          { status: 403 }
-        );
-      }
+    if (!(await checkUserCourseAccess(userId, lesson.chapter.courseId, isAdmin))) {
+      return NextResponse.json(
+        { error: "Forbidden: You are not enrolled in this course" },
+        { status: 403 }
+      );
     }
 
     const updateData: {

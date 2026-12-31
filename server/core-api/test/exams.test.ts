@@ -144,6 +144,8 @@ describe('Exams Grading & Routes', () => {
       name: 'Sara',
     })) as any);
 
+    stubPrisma(prisma.order, 'findFirst', (async () => ({ id: 'enrolled' })) as any);
+    stubPrisma(prisma.roadmapNode, 'findMany', (async () => []) as any);
     stubPrisma(prisma.exam, 'findUnique', (async () => ({
       id: 'boss-exam-1',
       courseId: 'course-1',
@@ -189,10 +191,13 @@ describe('Exams Grading & Routes', () => {
     })) as any);
 
     const upsertedAnswers: any[] = [];
+    const petUpsertMock = stubPrisma(prisma.petState, 'upsert', (async (args: any) => args.create) as any);
     stubPrisma(prisma, '$transaction', (async (fn: any) => {
       const fakeTx = {
         $queryRaw: async () => [{ userId: 'student-1', submittedAt: null }],
         examExitEvent: { count: async () => 1 },
+        learningClaim: { createMany: async () => ({ count: 1 }) },
+        petState: { upsert: prisma.petState.upsert, update: async () => ({}) },
         questionAnswer: {
           upsert: async (args: any) => {
             upsertedAnswers.push(args.create);
@@ -200,6 +205,7 @@ describe('Exams Grading & Routes', () => {
           },
         },
         examSubmission: {
+          findFirst: async () => null,
           update: async (args: any) => ({
             id: 'sub-100',
             examId: 'boss-exam-1',
@@ -210,8 +216,6 @@ describe('Exams Grading & Routes', () => {
       };
       return fn(fakeTx);
     }) as any);
-
-    const petUpsertMock = stubPrisma(prisma.petState, 'upsert', (async (args: any) => args.create) as any);
 
     const app = Fastify();
     await app.register(fastifyJwt, { secret: 'test-jwt-secret' });

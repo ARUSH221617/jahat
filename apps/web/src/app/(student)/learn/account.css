@@ -1,0 +1,72 @@
+.student .learn-pet-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(115px, 100%), 1fr));
+  gap: 10px;
+  margin-block: 14px;
+}
+.student .learn-pet-stats > div {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--sky);
+}
+.student .learn-pet-stats dt,
+.student .learn-earned-badges li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.student .learn-pet-stats svg {
+  inline-size: 18px;
+  color: var(--blue);
+}
+.student .learn-pet-stats dd {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+.student .learn-pet-care form:not(.row) {
+  max-inline-size: 460px;
+}
+.student .learn-level-meter {
+  margin-block: 18px;
+}
+.student .learn-level-meter progress {
+  margin-block: 8px 0;
+}
+.student .learn-earned-badges {
+  display: flex;
+  flex-wrap: wrap;
+  list-style: none;
+  padding: 0;
+  gap: 8px;
+}
+.student .learn-earned-badges li {
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.student .learn-league table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+.student .learn-league caption {
+  caption-side: top;
+  text-align: start;
+  color: var(--muted);
+}
+.student .learn-league :is(th, td) {
+  padding: 10px 8px;
+  border-block-end: 1px solid var(--line);
+  text-align: start;
+}
+.student .learn-league [data-current] {
+  background: var(--soft);
+  color: var(--blue);
+}
+.student .learning-hero + section {
+  margin-block-start: 18px;
+}
+.student .learning-hud + .account-tools {
+  margin-block-start: 14px;
+}

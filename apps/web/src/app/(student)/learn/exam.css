@@ -1,0 +1,122 @@
+.student .exam-card > svg {
+  color: var(--blue);
+}
+.student .exam-card h2 {
+  margin-block: 2px;
+}
+.student .exam-preview {
+  max-inline-size: 760px;
+}
+.student .exam-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 16px;
+  padding: 0;
+  list-style: none;
+}
+.student .exam-facts li,
+.student .exam-clock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  background: var(--soft);
+  color: var(--ink);
+  border-radius: 12px;
+}
+.student .exam-facts svg {
+  inline-size: 19px;
+  color: var(--blue);
+}
+.student .exam-attempt {
+  max-inline-size: 850px;
+}
+.student .exam-console {
+  position: sticky;
+  inset-block-start: 5px;
+  z-index: 2;
+  padding: 10px 14px;
+  box-shadow: 0 4px 14px var(--shadow);
+}
+.student .exam-console-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.student .exam-console-line p {
+  margin: 0;
+  color: var(--muted);
+}
+.student .exam-clock [role="timer"] {
+  font-variant-numeric: tabular-nums;
+}
+.student .exam-clock[data-urgent="true"] {
+  background: #f9e2e3;
+  color: #90212d;
+}
+.student .exam-jump summary {
+  padding-inline: 3px;
+}
+.student .exam-question-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-block-size: min(33dvh, 160px);
+  overflow: auto;
+  padding: 6px;
+}
+.student .exam-question-links a {
+  justify-content: center;
+  min-inline-size: 48px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.student .exam-question-links a[data-answered="true"] {
+  background: var(--soft);
+  color: var(--blue);
+}
+.student .exam-save {
+  color: var(--muted);
+}
+.student .exam-save:empty {
+  margin: 0;
+}
+.student .exam-exit {
+  color: var(--ink);
+  font-weight: 700;
+}
+.student .exam-question {
+  scroll-margin-block-start: 190px;
+}
+.student .exam-question legend {
+  line-height: 1.75;
+  white-space: pre-wrap;
+}
+.student .exam-question-number {
+  display: block;
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 0.85rem;
+  margin-block-end: 5px;
+}
+.student .exam-option {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-block-size: 48px;
+  margin-block: 8px;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.student .exam-option:has(:checked) {
+  background: var(--soft);
+  border-color: var(--blue);
+}
+.student .exam-option input {
+  accent-color: var(--accent);
+  flex-shrink: 0;
+}

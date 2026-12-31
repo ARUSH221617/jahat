@@ -3016,6 +3016,12 @@
           "examId": {
             "type": "string"
           },
+          "locale": {
+            "type": "string",
+            "enum": [
+              "fa-IR"
+            ]
+          },
           "studentAnswers": {
             "type": "array",
             "items": {

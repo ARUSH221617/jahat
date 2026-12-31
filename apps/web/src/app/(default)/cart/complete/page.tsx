@@ -179,17 +179,18 @@ function CompletePageInner() {
 
   useEffect(() => {
     const orderId = searchParams.get("orderId");
-    const refId = searchParams.get("refId");
-
-    // If orderId and refId are present in URL, fetch dynamic order details from SQLite DB
     if (orderId) {
       setLoading(true);
-      fetch(`/api/orders/${orderId}`)
+      fetch(`/api/orders/${encodeURIComponent(orderId)}`, { cache: "no-store" })
         .then((res) => {
           if (!res.ok) throw new Error("Order not found");
           return res.json();
         })
         .then((dbOrder) => {
+          if (!["SUCCESS", "PAID"].includes(dbOrder.status)) {
+            router.replace("/dashboard/orders");
+            return;
+          }
           const discountPct =
             dbOrder.totalPrice > 0
               ? Math.round((dbOrder.discountAmount / dbOrder.totalPrice) * 100)
@@ -232,25 +233,7 @@ function CompletePageInner() {
       return;
     }
 
-    // Fallback: load from sessionStorage if no URL query params
-    try {
-      const saved = sessionStorage.getItem("jahat_checkout");
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        setOrder(parsed);
-
-        const code = parsed.trackingCode || "";
-        setTrackingCode(code);
-
-        clearCart();
-        sessionStorage.removeItem("jahat_checkout");
-        sessionStorage.removeItem("jahat_coupon");
-      } else {
-        router.replace("/cart");
-      }
-    } catch {
-      router.replace("/cart");
-    }
+    router.replace('/dashboard/orders');
   }, [searchParams, router, clearCart]);
 
   useEffect(() => {
@@ -487,7 +470,7 @@ function CompletePageInner() {
                 دوره‌های خریداری شده بلافاصله در حساب شما فعال شده‌اند. وارد
                 حساب کاربری شوید و شروع به یادگیری کنید.
               </p>
-              <Link href="/dashboard/courses">
+              <Link href="/learn">
                 <Button
                   size="sm"
                   className="bg-violet-500 hover:bg-violet-600 text-white rounded-xl font-bold text-xs"

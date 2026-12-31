@@ -143,7 +143,7 @@ export function CurriculumSidebar({
   }, [flatLessonsWithMeta, searchQuery, selectedChapterFilter]);
 
   const formatDuration = (min?: number) => {
-    if (!min) return "۰۵:۰۰";
+    if (!min || min <= 0) return "";
     const m = Math.floor(min);
     const s = Math.round((min - m) * 60);
     return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
@@ -169,7 +169,7 @@ export function CurriculumSidebar({
                 {courseTitle}
               </h2>
               <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-1">
-                <span className="truncate">موسسه آموزشی جهت</span>
+                <span className="truncate">{instructorName}</span>
                 <span>•</span>
                 <span className="shrink-0">
                   ویدیو {currentActiveIndex.toLocaleString("fa-IR")} از{" "}
@@ -303,9 +303,11 @@ export function CurriculumSidebar({
                   )}
 
                   {/* Duration Badge */}
-                  <span className="absolute bottom-1 left-1 bg-background/90 text-[10px] font-mono text-foreground px-1.5 py-0.5 rounded leading-none backdrop-blur-xs border border-border/40">
-                    {formatDuration(lesson.duration)}
-                  </span>
+                  {formatDuration(lesson.duration) && (
+                    <span className="absolute bottom-1 left-1 bg-background/90 text-[10px] font-mono text-foreground px-1.5 py-0.5 rounded leading-none backdrop-blur-xs border border-border/40">
+                      {formatDuration(lesson.duration)}
+                    </span>
+                  )}
 
                   {/* Progress Line */}
                   {lesson.progress > 0 && (
@@ -332,7 +334,7 @@ export function CurriculumSidebar({
 
                   <div className="flex items-center gap-1.5 mt-1.5 text-[11px] text-muted-foreground">
                     <span className="truncate max-w-32.5">
-                      موسسه آموزشی جهت
+                      {instructorName}
                     </span>
                     <span className="w-3 h-3 rounded-full bg-primary text-primary-foreground inline-flex items-center justify-center text-[8px] font-bold">
                       ✓

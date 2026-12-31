@@ -1,8 +1,47 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import { FastifyInstance, FastifyPluginAsync } from 'fastify';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../../database/index.js';
 import { authenticate, optionalAuthenticate } from '../../middleware/auth.js';
+
+function canAccessRoom(chat: { userId: string; visibility: string; lastContext: unknown }, userId: string) {
+  const context = chat.lastContext as {
+    targetUserId?: unknown;
+    isDeleted?: unknown;
+    hiddenFor?: unknown;
+  } | null;
+  return chat.visibility !== 'deleted' && !context?.isDeleted &&
+    !(Array.isArray(context?.hiddenFor) && context.hiddenFor.includes(userId)) &&
+    (chat.userId === userId || chat.visibility === 'public' || context?.targetUserId === userId);
+}
+
+function isAiRoom(chat: { id: string; title: string; lastContext: unknown }) {
+  const context = chat.lastContext as { mode?: string; source?: string; type?: string } | null;
+  return chat.id.includes('ai') || /جهت‌یار|هد‌هد|هوش|صوتی|AI/.test(chat.title) ||
+    context?.mode === 'voice' || context?.source === 'roadmap_pet' || context?.type === 'AI';
+}
+
+async function unreadMessages(userId: string, roomIds: string[]) {
+  if (!roomIds.length) return new Map<string, number>();
+  const counts = await prisma.$queryRaw<Array<{ chatId: string; count: number }>>(Prisma.sql`
+    SELECT m."chatId", count(*)::integer AS count
+    FROM "Message" m
+    JOIN "Chat" c ON c.id = m."chatId"
+    LEFT JOIN "ChatReadState" r ON r."chatId" = c.id AND r."userId" = ${userId}
+    WHERE m."chatId" IN (${Prisma.join(roomIds)})
+      AND COALESCE(
+        m.attachments->0->>'senderId',
+        CASE WHEN m.role = 'user' THEN c."userId" ELSE NULL END
+      ) IS DISTINCT FROM ${userId}
+      AND (
+        r."readThrough" IS NULL OR
+        (m."createdAt", m.id) > (r."readThrough", r."messageId")
+      )
+    GROUP BY m."chatId"
+  `);
+  return new Map(counts.map(({ chatId, count }) => [chatId, count]));
+}
 
 function extractMessageContent(parts: any): string {
   if (!parts) return '';
@@ -350,9 +389,10 @@ export const chatRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
           ],
         },
         include: {
+          _count: { select: { streams: true } },
           messages: {
             take: 1,
-            orderBy: { createdAt: 'desc' },
+            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
           },
         },
         orderBy: { createdAt: 'desc' },
@@ -360,28 +400,13 @@ export const chatRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
         take: Number(limit) || 50,
       });
 
-      let rooms: any[] = userChats
-        .filter((c) => {
-          const lastContext = (c.lastContext as any) || {};
-          if (lastContext.isDeleted) return false;
-          if (Array.isArray(lastContext.hiddenFor) && lastContext.hiddenFor.includes(userId)) {
-            return false;
-          }
-          return true;
-        })
+      const visibleChats = userChats.filter((chat) => canAccessRoom(chat, userId));
+      const unread = await unreadMessages(userId, visibleChats.map(({ id }) => id));
+      let rooms = visibleChats
         .map((c) => {
           const lastMsg = c.messages[0];
           const lastContext = (c.lastContext as any) || {};
-          const isPetOrAi =
-            c.id.includes('ai') ||
-            c.title.includes('جهت‌یار') ||
-            c.title.includes('هد‌هد') ||
-            c.title.includes('هوش') ||
-            c.title.includes('صوتی') ||
-            c.title.includes('AI') ||
-            lastContext.mode === 'voice' ||
-            lastContext.source === 'roadmap_pet' ||
-            lastContext.type === 'AI';
+          const isPetOrAi = isAiRoom(c) || c._count.streams > 0;
 
           const roomType = (isPetOrAi ? 'DIRECT' : (lastContext.type || 'DIRECT')).toUpperCase();
           const isPrivateChat = roomType === 'DIRECT' && !isPetOrAi;
@@ -427,7 +452,11 @@ export const chatRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
             subtitle: roomSubtitle,
             avatarUrl: roomAvatar,
             type: roomType,
-            unreadCount: 0,
+            isAi: isPetOrAi,
+            canWrite: !isPetOrAi && (
+              roomType !== 'CHANNEL' || c.userId === userId || request.authUser?.role === 'ADMIN'
+            ),
+            unreadCount: unread.get(c.id) ?? 0,
             isOnline,
             lastMessage: lastMsg
               ? {
@@ -662,40 +691,46 @@ export const chatRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
         },
       },
     },
-    async (request) => {
+    async (request, reply) => {
       const { roomId } = request.params as { roomId: string };
-      const { limit = 50, before } = (request.query as any) || {};
+      const { limit, before, beforeId, after, afterId } = request.query as {
+        limit?: string; before?: string; beforeId?: string; after?: string; afterId?: string;
+      };
       const userId = request.authUser!.id;
 
+      const chat = await prisma.chat.findUnique({ where: { id: roomId } });
+      if (!chat || !canAccessRoom(chat, userId)) return reply.code(404).send({ error: 'ROOM_NOT_FOUND' });
+
+      const pageSize = Math.min(100, Math.max(1, Number.parseInt(limit || '50', 10) || 50));
+      const boundary = before || after;
+      const boundaryId = before ? beforeId : afterId;
+      const date = boundary ? new Date(boundary) : undefined;
+      if (date && !Number.isFinite(date.getTime())) {
+        return reply.code(400).send({ error: 'INVALID_MESSAGE_CURSOR' });
+      }
+      const operator = before ? 'lt' : 'gt';
+      const direction = before ? 'desc' : 'asc';
       let messages = await prisma.message.findMany({
         where: {
           chatId: roomId,
-          ...(before ? { createdAt: { lt: new Date(before) } } : {}),
+          ...(date && {
+            OR: [
+              { createdAt: { [operator]: date } },
+              ...(boundaryId ? [{ createdAt: date, id: { [operator]: boundaryId } }] : []),
+            ],
+          }),
         },
-        orderBy: { createdAt: before ? 'desc' : 'asc' },
-        take: Number(limit) || 50,
+        orderBy: [{ createdAt: direction }, { id: direction }],
+        take: pageSize + 1,
       });
 
+      const hasMore = messages.length > pageSize;
+      messages = messages.slice(0, pageSize);
       if (before) {
         messages.reverse();
       }
 
-      const chat = await prisma.chat.findUnique({
-        where: { id: roomId },
-      });
-
-      const isPetOrAi =
-        chat &&
-        (chat.id.includes('ai') ||
-          chat.title.includes('جهت‌یار') ||
-          chat.title.includes('هد‌هد') ||
-          chat.title.includes('هوش') ||
-          chat.title.includes('صوتی') ||
-          chat.title.includes('AI') ||
-          (chat.lastContext &&
-            ((chat.lastContext as any).mode === 'voice' ||
-              (chat.lastContext as any).source === 'roadmap_pet' ||
-              (chat.lastContext as any).type === 'AI')));
+      const isPetOrAi = isAiRoom(chat);
 
       // Filter out any artificial placeholder messages that were previously auto-created
       messages = messages.filter((m) => {
@@ -751,7 +786,7 @@ export const chatRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
       return {
         roomId,
         messages: messageItems,
-        hasMore: false,
+        hasMore,
         total: messageItems.length,
       };
     }
@@ -957,10 +992,21 @@ export const chatRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
       const audioDurationSec = body.audioDurationSec ?? null;
       const waveformSamples = body.waveformSamples ?? null;
       const replyToMessageId = body.replyToMessageId || body.replyToId || null;
-      const replyToMessageSnippet = body.replyToMessageSnippet || body.replyToSnippet || null;
+      let replyToMessageSnippet = body.replyToMessageSnippet || body.replyToSnippet || null;
+      const clientMessageId = body.clientMessageId;
+      const hasClientMessageId = clientMessageId !== undefined;
+      if (hasClientMessageId && (
+        typeof clientMessageId !== 'string' ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(clientMessageId) ||
+        typeof content !== 'string' || !content.trim() || content.length > 4000 ||
+        type !== 'TEXT' || mediaUrl ||
+        (replyToMessageId != null && typeof replyToMessageId !== 'string')
+      )) {
+        return reply.code(400).send({ error: 'INVALID_MESSAGE' });
+      }
 
       let chat = await prisma.chat.findUnique({ where: { id: roomId } });
-      if (!chat) {
+      if (!chat && !hasClientMessageId) {
         try {
           chat = await prisma.chat.create({
             data: {
@@ -975,11 +1021,30 @@ export const chatRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
         }
       }
 
+      if (!chat || !canAccessRoom(chat, userId)) return reply.code(404).send({ error: 'ROOM_NOT_FOUND' });
+      if (hasClientMessageId) {
+        const context = chat.lastContext as { type?: string } | null;
+        const channel = context?.type?.toUpperCase() === 'CHANNEL';
+        const canWriteChannel = chat.userId === userId || request.authUser?.role === 'ADMIN';
+        if ((channel && !canWriteChannel) || isAiRoom(chat) || await prisma.stream.count({ where: { chatId: roomId } })) {
+          return reply.code(403).send({ error: 'ROOM_READ_ONLY' });
+        }
+        if (replyToMessageId) {
+          const original = await prisma.message.findFirst({
+            where: { id: replyToMessageId, chatId: roomId },
+            select: { parts: true },
+          });
+          if (!original) return reply.code(400).send({ error: 'INVALID_MESSAGE_REPLY' });
+          replyToMessageSnippet = extractMessageContent(original.parts).slice(0, 160) || 'پیوست پیام';
+        }
+      }
+
       let messageRecord;
       if (chat) {
         try {
           messageRecord = await prisma.message.create({
             data: {
+              ...(hasClientMessageId && { id: clientMessageId }),
               chatId: roomId,
               role: 'user',
               parts: [{ type: 'text', text: content }],
@@ -999,10 +1064,24 @@ export const chatRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
               ],
             },
           });
-        } catch {
-          // Ignore
+        } catch (error) {
+          if (hasClientMessageId && error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+            const previous = await prisma.message.findUnique({ where: { id: clientMessageId } });
+            const first = Array.isArray(previous?.attachments) ? previous.attachments[0] : null;
+            const attachment = first as { senderId?: string; replyToMessageId?: string | null } | null;
+            if (previous?.chatId !== roomId || attachment?.senderId !== userId ||
+                (attachment.replyToMessageId ?? null) !== replyToMessageId ||
+                extractMessageContent(previous.parts) !== content) {
+              return reply.code(409).send({ error: 'MESSAGE_ID_CONFLICT' });
+            }
+            messageRecord = previous;
+          } else {
+            request.log.error(error, 'Failed to persist chat message');
+          }
         }
       }
+
+      if (!messageRecord) return reply.code(500).send({ error: 'MESSAGE_NOT_SAVED' });
 
       const isPetOrAi =
         chat &&
@@ -1131,17 +1210,33 @@ export const chatRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
         },
       },
     },
-    async (request) => {
+    async (request, reply) => {
       const { messageId } = request.params as { messageId: string };
+      const userId = request.authUser!.id;
       const message = await prisma.message.findUnique({
         where: { id: messageId },
-        select: { id: true, chatId: true },
+        select: {
+          id: true,
+          chatId: true,
+          createdAt: true,
+          chat: { select: { userId: true, visibility: true, lastContext: true } },
+        },
       });
-
+      if (!message || !canAccessRoom(message.chat, userId)) {
+        return reply.code(404).send({ error: 'MESSAGE_NOT_FOUND' });
+      }
+      await prisma.$executeRaw`
+        INSERT INTO "ChatReadState" ("chatId", "userId", "readThrough", "messageId")
+        VALUES (${message.chatId}, ${userId}, ${message.createdAt}, ${message.id})
+        ON CONFLICT ("chatId", "userId") DO UPDATE
+          SET "readThrough" = EXCLUDED."readThrough", "messageId" = EXCLUDED."messageId"
+          WHERE ("ChatReadState"."readThrough", "ChatReadState"."messageId") <
+                (EXCLUDED."readThrough", EXCLUDED."messageId")
+      `;
       return {
         success: true,
         messageId,
-        roomId: message?.chatId || null,
+        roomId: message.chatId,
         status: 'READ',
         readAt: new Date().toISOString(),
       };

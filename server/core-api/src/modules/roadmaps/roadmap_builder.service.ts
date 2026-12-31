@@ -2,6 +2,7 @@ import { NodeProgressStatus, NodeUnlockType, Prisma, RoadmapNodeType, UserRoadma
 import type { Roadmap, RoadmapNode } from '@prisma/client';
 import { prisma } from '../../database/index.js';
 import { grantRewards } from '../gamification/achievement.service.js';
+import { hasEnrollment } from '../courses/student-access.js';
 
 export interface GraphNodeInput {
   id: string;
@@ -515,265 +516,166 @@ export async function saveCourseRoadmap(
  * Synchronizes a user's UserRoadmap and UserNodeProgress records with their
  * LessonProgress and ExamSubmission records, unlocking subsequent nodes in order.
  */
-export async function syncUserRoadmapProgress(userId: string, roadmapId: string) {
-  const roadmap = await prisma.roadmap.findUnique({
+type AwardRoadmap = (
+  input: Parameters<typeof grantRewards>[0],
+  tx: Prisma.TransactionClient,
+) => Promise<{ xp: number; gems: number } | void>;
+
+type RoadmapStepProgress = {
+  nodeId: string;
+  userId: string;
+  status: NodeProgressStatus;
+  score: number | null;
+  stars: number;
+  attempts: number;
+  completedAt: Date | null;
+};
+
+function starsForScore(score: number): number {
+  return score >= 90 ? 3 : score >= 75 ? 2 : 1;
+}
+
+/** Reconcile evidence, progression and new rewards under one account-roadmap lock. */
+async function reconcileRoadmap(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  roadmapId: string,
+  award: AwardRoadmap,
+) {
+  const roadmap = await tx.roadmap.findUnique({
     where: { id: roadmapId },
-    include: {
-      nodes: {
-        orderBy: { order: 'asc' },
-      },
-    },
+    include: { nodes: { orderBy: [{ order: 'asc' }, { id: 'asc' }] } },
   });
+  if (!roadmap) return null;
 
-  if (!roadmap) {
-    return null;
-  }
-
-  const userRoadmap = await prisma.userRoadmap.upsert({
-    where: {
-      userId_roadmapId: {
-        userId,
-        roadmapId: roadmap.id,
-      },
-    },
-    create: {
-      userId,
-      roadmapId: roadmap.id,
-      status: UserRoadmapStatus.IN_PROGRESS,
-      currentOrder: 1,
-    },
-    update: {},
-    include: {
-      nodeProgress: true,
-    },
-  });
-
-  const nodes = roadmap.nodes;
-  if (nodes.length === 0) {
-    return {
-      roadmapId: roadmap.id,
-      status: userRoadmap.status,
-      currentOrder: userRoadmap.currentOrder,
-      nodesProgress: [],
-    };
-  }
-
-  const existingByNodeId = new Map(
-    userRoadmap.nodeProgress.map((np) => [np.nodeId, np])
-  );
-
-  const lessonIds = nodes
-    .map((n) => n.lessonId)
-    .filter((id): id is string => Boolean(id));
-  const examIds = nodes
-    .map((n) => n.examId)
-    .filter((id): id is string => Boolean(id));
-
-  const [lessonProgressList, examSubmissions] = await Promise.all([
-    lessonIds.length > 0
-      ? prisma.lessonProgress.findMany({
-          where: { userId, lessonId: { in: lessonIds } },
-        })
-      : Promise.resolve([]),
-    examIds.length > 0
-      ? prisma.examSubmission.findMany({
-          where: { userId, examId: { in: examIds } },
-          orderBy: { submittedAt: 'desc' },
-        })
-      : Promise.resolve([]),
-  ]);
-
-  const lessonProgressByLessonId = new Map(
-    lessonProgressList.map((lp) => [lp.lessonId, lp])
-  );
-  const bestExamSubByExamId = new Map<string, (typeof examSubmissions)[0]>();
-  for (const sub of examSubmissions) {
-    const prev = bestExamSubByExamId.get(sub.examId);
-    if (!prev || sub.totalScore > prev.totalScore || (sub.isPassed && !prev.isPassed)) {
-      bestExamSubByExamId.set(sub.examId, sub);
-    }
-  }
-
-  // Pass 1: Determine which nodes are completed
-  const completedNodeIds = new Set<string>();
-  for (const node of nodes) {
-    const existing = existingByNodeId.get(node.id);
-    const lessonProg = node.lessonId ? lessonProgressByLessonId.get(node.lessonId) : undefined;
-    const examSub = node.examId ? bestExamSubByExamId.get(node.examId) : undefined;
-
-    const isLessonDone = Boolean(
-      lessonProg && (lessonProg.completed || lessonProg.progress >= 90)
-    );
-    const minPassScore = node.unlockScore ?? 60;
-    const isExamDone = Boolean(
-      examSub && (examSub.isPassed || examSub.totalScore >= minPassScore)
-    );
-
-    if (existing?.status === 'COMPLETED' || isLessonDone || isExamDone) {
-      completedNodeIds.add(node.id);
-    }
-  }
-
-  // Pass 2: Compute status and metadata for every node in sequence. The
-  // computed rows are kept so a node's rule can read its prerequisite's
-  // freshly computed progress (needed for MIN_SCORE / STARS_COUNT).
-  const syncedNodesProgress: Array<{
-    nodeId: string;
-    userId: string;
-    status: NodeProgressStatus;
-    score: number | null;
-    stars: number;
-    attempts: number;
-    completedAt: Date | null;
-  }> = [];
-  const computedByNodeId = new Map<string, (typeof syncedNodesProgress)[number]>();
-
-  for (let idx = 0; idx < nodes.length; idx++) {
-    const node = nodes[idx];
-    const existing = existingByNodeId.get(node.id);
-    const lessonProg = node.lessonId ? lessonProgressByLessonId.get(node.lessonId) : undefined;
-    const examSub = node.examId ? bestExamSubByExamId.get(node.examId) : undefined;
-
-    if (completedNodeIds.has(node.id)) {
-      const rawScore =
-        existing?.score ??
-        (lessonProg ? lessonProg.progress : examSub ? examSub.totalScore : 100);
-      const score = rawScore != null ? Number(rawScore) : 100;
-      const stars =
-        existing?.stars && existing.stars > 0
-          ? existing.stars
-          : score >= 90
-            ? 3
-            : score >= 75
-              ? 2
-              : 1;
-      const attempts = Math.max(existing?.attempts || 0, 1);
-      const completedAt =
-        existing?.completedAt ??
-        lessonProg?.lastWatchedAt ??
-        examSub?.submittedAt ??
-        new Date();
-
-      const completedRow = {
-        nodeId: node.id,
-        userId,
-        status: NodeProgressStatus.COMPLETED,
-        score,
-        stars,
-        attempts,
-        completedAt,
-      };
-      syncedNodesProgress.push(completedRow);
-      computedByNodeId.set(node.id, completedRow);
-    } else {
-      // The node's own unlockType decides whether it is open (A5,
-      // data-model.md §3.4); a MANUAL_BY_ADMIN node is only ever unlocked
-      // by the admin endpoint, which writes AVAILABLE directly.
-      const prerequisite = resolvePrerequisite(node, nodes);
-      const prerequisiteProgress = prerequisite
-        ? (computedByNodeId.get(prerequisite.id) ??
-          (existingByNodeId.get(prerequisite.id) ?? null))
-        : null;
-      const ruleSatisfied = evaluateUnlock(node, prerequisiteProgress);
-      const isAdminUnlocked =
-        node.unlockType === NodeUnlockType.MANUAL_BY_ADMIN && existing?.status === NodeProgressStatus.AVAILABLE;
-      const status = ruleSatisfied || isAdminUnlocked ? NodeProgressStatus.AVAILABLE : NodeProgressStatus.LOCKED;
-
-      const partialScore =
-        lessonProg && lessonProg.progress > 0
-          ? Number(lessonProg.progress)
-          : existing?.score ?? null;
-
-      const pendingRow = {
-        nodeId: node.id,
-        userId,
-        status,
-        score: partialScore,
-        stars: existing?.stars ?? 0,
-        attempts: existing?.attempts ?? 0,
-        completedAt: null,
-      };
-      syncedNodesProgress.push(pendingRow);
-      computedByNodeId.set(node.id, pendingRow);
-    }
-  }
-
-  // Only persist rows that have actually changed or are newly created
-  const modifiedRows = syncedNodesProgress.filter((np) => {
-    const existing = existingByNodeId.get(np.nodeId);
-    if (!existing) return true;
-    return (
-      existing.status !== np.status ||
-      existing.score !== np.score ||
-      existing.stars !== np.stars ||
-      existing.attempts !== np.attempts ||
-      (existing.completedAt?.getTime() !== np.completedAt?.getTime())
-    );
-  });
-
-  if (modifiedRows.length > 0) {
-    await prisma.$transaction(
-      modifiedRows.map((np) =>
-        prisma.userNodeProgress.upsert({
+  await tx.userRoadmap.createMany({ data: [{ userId, roadmapId }], skipDuplicates: true });
+  const [userRoadmap] = await tx.$queryRaw<
+    { id: string; status: UserRoadmapStatus; currentOrder: number }[]
+  >`
+    SELECT id, status, "currentOrder" FROM "UserRoadmap"
+    WHERE "userId" = ${userId} AND "roadmapId" = ${roadmapId}
+    FOR NO KEY UPDATE
+  `;
+  const { nodes } = roadmap;
+  const mayComplete = roadmap.isPublished && await hasEnrollment(userId, roadmap.courseId, tx);
+  const lessonIds = nodes.flatMap(node => node.lessonId ? [node.lessonId] : []);
+  const examIds = nodes.flatMap(node => node.examId ? [node.examId] : []);
+  const [existingProgress, lessonProgress, submittedExams] = await Promise.all([
+    tx.userNodeProgress.findMany({ where: { userRoadmapId: userRoadmap.id } }),
+    mayComplete && lessonIds.length
+      ? tx.lessonProgress.findMany({ where: { userId, lessonId: { in: lessonIds } } })
+      : [],
+    mayComplete && examIds.length
+      ? tx.examSubmission.findMany({
           where: {
-            userRoadmapId_nodeId: {
-              userRoadmapId: userRoadmap.id,
-              nodeId: np.nodeId,
-            },
+            userId,
+            examId: { in: examIds },
+            submittedAt: { not: null },
+            status: { not: 'PENDING_REVIEW' },
           },
-          create: {
-            userRoadmapId: userRoadmap.id,
-            nodeId: np.nodeId,
-            userId: np.userId,
-            status: np.status,
-            score: np.score,
-            stars: np.stars,
-            attempts: np.attempts,
-            completedAt: np.completedAt,
-          },
-          update: {
-            status: np.status,
-            score: np.score,
-            stars: np.stars,
-            attempts: np.attempts,
-            completedAt: np.completedAt,
-          },
+          orderBy: [{ isPassed: 'desc' }, { totalScore: 'desc' }, { submittedAt: 'desc' }],
+          distinct: ['examId'],
         })
-      )
-    );
+      : [],
+  ]);
+  const existingById = new Map(existingProgress.map(row => [row.nodeId, row]));
+  const lessonById = new Map(lessonProgress.map(row => [row.lessonId, row]));
+  const examById = new Map(submittedExams.map(row => [row.examId, row]));
+  const nodesById = new Map(nodes.map(node => [node.id, node]));
+  const computed = new Map<string, RoadmapStepProgress>();
+  const resolving = new Set<string>();
+
+  function compute(node: RoadmapNode, index: number): RoadmapStepProgress {
+    const ready = computed.get(node.id);
+    if (ready) return ready;
+    const existing = existingById.get(node.id);
+    if (existing?.status === NodeProgressStatus.COMPLETED) return existing;
+
+    // An imported graph may include forward prerequisites. Resolve each
+    // against fresh evidence and fail closed if its prerequisite chain cycles.
+    const prerequisite = (node.requiredNodeId && nodesById.get(node.requiredNodeId)) || nodes[index - 1];
+    const prerequisiteIndex = prerequisite ? indices.get(prerequisite.id)! : -1;
+    resolving.add(node.id);
+    const unlocks = prerequisite && resolving.has(prerequisite.id)
+      ? false
+      : evaluateUnlock(node, prerequisite ? compute(prerequisite, prerequisiteIndex) : null);
+    resolving.delete(node.id);
+    const adminUnlocked = node.unlockType === NodeUnlockType.MANUAL_BY_ADMIN &&
+      existing?.status != null && existing.status !== NodeProgressStatus.LOCKED;
+    const available = unlocks || adminUnlocked;
+    const lesson = node.lessonId ? lessonById.get(node.lessonId) : undefined;
+    const exam = node.examId ? examById.get(node.examId) : undefined;
+    const examQualified = exam && !exam.exitPenaltyApplied &&
+      (exam.isPassed || exam.totalScore >= (node.unlockScore ?? DEFAULT_MIN_PASS_SCORE));
+    const lessonQualified = lesson && (lesson.completed || lesson.progress >= 90);
+    const evidence = examQualified
+      ? { score: exam.totalScore, completedAt: exam.submittedAt }
+      : lessonQualified && !node.examId
+        ? { score: lesson.progress, completedAt: lesson.lastWatchedAt }
+        : null;
+    const complete = available && evidence;
+    let status: NodeProgressStatus = NodeProgressStatus.LOCKED;
+    if (available) {
+      status = complete ? NodeProgressStatus.COMPLETED
+        : exam ? NodeProgressStatus.FAILED
+          : lesson && (lesson.progress > 0 || lesson.currentTime > 0)
+            ? NodeProgressStatus.IN_PROGRESS
+            : NodeProgressStatus.AVAILABLE;
+    }
+    const row = {
+      nodeId: node.id,
+      userId,
+      status,
+      score: available ? (evidence?.score ?? lesson?.progress ?? exam?.totalScore ?? existing?.score ?? null) : null,
+      stars: complete ? starsForScore(evidence.score) : 0,
+      attempts: complete ? Math.max(existing?.attempts ?? 0, 1) : existing?.attempts ?? 0,
+      completedAt: complete ? evidence.completedAt : null,
+    };
+    computed.set(node.id, row);
+    return row;
   }
 
-  const allCompleted =
-    syncedNodesProgress.length > 0 &&
-    syncedNodesProgress.every((np) => np.status === NodeProgressStatus.COMPLETED);
-  const firstIncompleteIdx = syncedNodesProgress.findIndex(
-    (np) => np.status !== NodeProgressStatus.COMPLETED
-  );
-  const currentOrder =
-    firstIncompleteIdx !== -1
-      ? nodes[firstIncompleteIdx].order || firstIncompleteIdx + 1
-      : nodes.length;
-  const roadmapStatus = allCompleted ? UserRoadmapStatus.COMPLETED : UserRoadmapStatus.IN_PROGRESS;
-
-  if (
-    userRoadmap.status !== roadmapStatus ||
-    userRoadmap.currentOrder !== currentOrder
-  ) {
-    await prisma.userRoadmap.update({
-      where: { id: userRoadmap.id },
-      data: {
-        status: roadmapStatus,
-        currentOrder,
-      },
+  const indices = new Map(nodes.map((node, index) => [node.id, index]));
+  const nodesProgress = nodes.map(compute);
+  const rewards = new Map<string, { xp: number; gems: number }>();
+  for (const row of nodesProgress) {
+    const existing = existingById.get(row.nodeId);
+    if (existing &&
+      existing.status === row.status &&
+      existing.score === row.score &&
+      existing.stars === row.stars &&
+      existing.attempts === row.attempts &&
+      existing.completedAt?.getTime() === row.completedAt?.getTime()
+    ) continue;
+    const { nodeId, status, score, stars, attempts, completedAt } = row;
+    await tx.userNodeProgress.upsert({
+      where: { userRoadmapId_nodeId: { userRoadmapId: userRoadmap.id, nodeId } },
+      create: { nodeId, userId, userRoadmapId: userRoadmap.id, status, score, stars, attempts, completedAt },
+      update: { status, score, stars, attempts, completedAt },
     });
+
+    if (status === NodeProgressStatus.COMPLETED && existing?.status !== NodeProgressStatus.COMPLETED) {
+      const { xpReward, gemsReward } = nodesById.get(nodeId)!;
+      const granted = await award({ userId, xpReward, gemsReward }, tx);
+      rewards.set(nodeId, granted ?? { xp: xpReward, gems: gemsReward });
+    }
   }
 
-  return {
-    roadmapId: roadmap.id,
-    status: roadmapStatus,
-    currentOrder,
-    nodesProgress: syncedNodesProgress,
-  };
+  const firstIncomplete = nodesProgress.findIndex(row => row.status !== NodeProgressStatus.COMPLETED);
+  const finished = nodes.length > 0 && firstIncomplete === -1;
+  const status = finished ? UserRoadmapStatus.COMPLETED : UserRoadmapStatus.IN_PROGRESS;
+  const currentOrder = nodes.length === 0 ? userRoadmap.currentOrder
+    : finished ? nodes.length : nodes[firstIncomplete].order || firstIncomplete + 1;
+  if (status !== userRoadmap.status || currentOrder !== userRoadmap.currentOrder) {
+    await tx.userRoadmap.update({ where: { id: userRoadmap.id }, data: { status, currentOrder } });
+  }
+
+  return { progress: { roadmapId, status, currentOrder, nodesProgress }, rewards };
+}
+
+export async function syncUserRoadmapProgress(userId: string, roadmapId: string) {
+  const result = await prisma.$transaction(tx => reconcileRoadmap(tx, userId, roadmapId, grantRewards));
+  return result?.progress ?? null;
 }
 
 export interface CompleteNodeOptions {
@@ -781,190 +683,43 @@ export interface CompleteNodeOptions {
   stars?: number;
 }
 
-/** Stars for a score, the same curve syncUserRoadmapProgress uses. */
-function starsForScore(score: number): number {
-  return score >= 90 ? 3 : score >= 75 ? 2 : 1;
-}
-
-/**
- * Marks a specific roadmap node completed for a user, after verifying the
- * learner may complete it, and unlocks subsequent nodes.
- *
- * Verification (A4, data-model.md §3.5): the node must be AVAILABLE or
- * IN_PROGRESS (else 409 NODE_LOCKED); an exam node needs a passing
- * ExamSubmission or a score at or above its unlockScore (else 409
- * NODE_NOT_PASSED). score/stars are derived from that evidence - a
- * client-supplied value is ignored. Rewards are granted only on the
- * transition into COMPLETED, so a repeat call grants nothing.
- */
+/** Verify a requested completion against the same evidence used on return to the roadmap. */
 export async function completeRoadmapNodeForUser(
   userId: string,
   nodeId: string,
-  options: CompleteNodeOptions = {},
-  /** Injected by the route so the gamification module stays the only XP/gem writer. */
-  grantRewards?: (input: { userId: string; xpReward: number; gemsReward: number }) => Promise<unknown>
+  _options: CompleteNodeOptions = {},
+  award: AwardRoadmap = grantRewards,
 ) {
-  const node = await prisma.roadmapNode.findUnique({
-    where: { id: nodeId },
-  });
+  const node = await prisma.roadmapNode.findUnique({ where: { id: nodeId }, select: { roadmapId: true } });
   if (!node) return null;
-
-  const userRoadmap = await prisma.userRoadmap.upsert({
-    where: {
-      userId_roadmapId: {
-        userId,
-        roadmapId: node.roadmapId,
-      },
-    },
-    create: {
-      userId,
-      roadmapId: node.roadmapId,
-      status: UserRoadmapStatus.IN_PROGRESS,
-      currentOrder: 1,
-    },
-    update: {},
+  return prisma.$transaction(async (tx) => {
+    const result = await reconcileRoadmap(tx, userId, node.roadmapId, award);
+    const target = result?.progress.nodesProgress.find(row => row.nodeId === nodeId);
+    if (!result || !target) return null;
+    if (target.status === NodeProgressStatus.LOCKED) throw new NodeLockedError(nodeId);
+    if (target.status !== NodeProgressStatus.COMPLETED) throw new NodeNotPassedError(nodeId);
+    return { ...result.progress, rewards: result.rewards.get(nodeId) ?? { xp: 0, gems: 0 } };
   });
-
-  const existingProgress = await prisma.userNodeProgress.findUnique({
-    where: {
-      userRoadmapId_nodeId: {
-        userRoadmapId: userRoadmap.id,
-        nodeId: node.id,
-      },
-    },
-  });
-  const alreadyCompleted = existingProgress?.status === NodeProgressStatus.COMPLETED;
-
-  if (
-    !alreadyCompleted &&
-    existingProgress?.status !== NodeProgressStatus.AVAILABLE &&
-    existingProgress?.status !== NodeProgressStatus.IN_PROGRESS
-  ) {
-    throw new NodeLockedError(node.id);
-  }
-
-  // Evidence, in order of authority: the best exam submission for an exam
-  // node, else the learner's lesson progress.
-  let evidenceScore: number | null = null;
-  let evidenceAt: Date | null = null;
-  if (node.examId && !alreadyCompleted) {
-    const best = await prisma.examSubmission.findFirst({
-      where: { userId, examId: node.examId },
-      orderBy: [{ isPassed: 'desc' }, { totalScore: 'desc' }],
-    });
-    const threshold = node.unlockScore ?? DEFAULT_MIN_PASS_SCORE;
-    const passed = Boolean(best && (best.isPassed || best.totalScore >= threshold));
-    if (!passed) {
-      throw new NodeNotPassedError(node.id);
-    }
-    evidenceScore = best!.totalScore;
-    evidenceAt = best!.submittedAt;
-  } else if (node.lessonId) {
-    const lessonProgress = await prisma.lessonProgress.findUnique({
-      where: { userId_lessonId: { userId, lessonId: node.lessonId } },
-    });
-    evidenceScore = lessonProgress ? Number(lessonProgress.progress) : null;
-    evidenceAt = lessonProgress?.lastWatchedAt ?? null;
-  }
-
-  // A repeat completion keeps the recorded score/stars; a first completion
-  // records what the evidence says (100 when there is none to read).
-  const score = alreadyCompleted ? (existingProgress.score ?? 100) : (evidenceScore ?? 100);
-  const stars = alreadyCompleted ? existingProgress.stars : starsForScore(score);
-  const now = new Date();
-
-  await prisma.userNodeProgress.upsert({
-    where: {
-      userRoadmapId_nodeId: {
-        userRoadmapId: userRoadmap.id,
-        nodeId: node.id,
-      },
-    },
-    create: {
-      userRoadmapId: userRoadmap.id,
-      nodeId: node.id,
-      userId,
-      status: NodeProgressStatus.COMPLETED,
-      score,
-      stars,
-      attempts: 1,
-      completedAt: evidenceAt ?? now,
-    },
-    update: {
-      status: NodeProgressStatus.COMPLETED,
-      score,
-      stars,
-      attempts: { increment: 1 },
-      completedAt: existingProgress?.completedAt ?? evidenceAt ?? now,
-    },
-  });
-
-  // Rewards on the transition into COMPLETED only (R12).
-  let rewards = { xp: 0, gems: 0 };
-  if (!alreadyCompleted) {
-    rewards = { xp: node.xpReward, gems: node.gemsReward };
-    await grantRewards?.({
-      userId,
-      xpReward: node.xpReward,
-      gemsReward: node.gemsReward,
-    });
-  }
-
-  const synced = await syncUserRoadmapProgress(userId, node.roadmapId);
-  return { ...synced, rewards };
 }
 
-/** Completion rejections that a lesson-progress side effect must swallow. */
-function isCompletionRejection(error: unknown): boolean {
-  return error instanceof NodeLockedError || error instanceof NodeNotPassedError;
-}
-
-/**
- * Propagates lesson progress to any RoadmapNodes referencing that lessonId (or nodeId).
- *
- * This runs as a side effect of saving lesson progress, so a node that cannot
- * be completed from it (locked, or an exam node without a passing
- * submission) is skipped; the progress sync still runs.
- */
+/** Propagate persisted lesson completion through each published roadmap that uses it. */
 export async function syncLessonToRoadmaps(
   userId: string,
   lessonIdOrNodeId: string,
-  progress: number,
-  isCompleted: boolean,
-  grantRewardsOverride?: typeof grantRewards
+  _progress: number,
+  _isCompleted: boolean,
+  award: AwardRoadmap = grantRewards,
 ) {
-  const directNode = await prisma.roadmapNode.findUnique({
-    where: { id: lessonIdOrNodeId },
-  });
-
-  const roadmapIds = new Set<string>();
-  if (directNode) {
-    roadmapIds.add(directNode.roadmapId);
-    if (isCompleted) {
-      try {
-        await completeRoadmapNodeForUser(
-          userId,
-          directNode.id,
-          { score: progress },
-          grantRewardsOverride ?? grantRewards
-        );
-      } catch (error) {
-        if (!isCompletionRejection(error)) throw error;
-      }
-    }
-  }
-
   const linkedNodes = await prisma.roadmapNode.findMany({
-    where: { lessonId: lessonIdOrNodeId },
-    select: { id: true, roadmapId: true },
+    where: {
+      OR: [{ id: lessonIdOrNodeId }, { lessonId: lessonIdOrNodeId }],
+      roadmap: { isPublished: true },
+    },
+    select: { roadmapId: true },
+    distinct: ['roadmapId'],
   });
-
-  for (const ln of linkedNodes) {
-    roadmapIds.add(ln.roadmapId);
-  }
-
-  for (const rId of roadmapIds) {
-    await syncUserRoadmapProgress(userId, rId);
+  for (const { roadmapId } of linkedNodes) {
+    await prisma.$transaction(tx => reconcileRoadmap(tx, userId, roadmapId, award));
   }
 }
 
