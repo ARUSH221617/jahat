@@ -64,8 +64,11 @@ server.log
 *.log
 
 # Playwright reports
-/playwright-report
-/test-results
+**/playwright-report/
+**/test-results/
+
+# IDE caches
+.idea/caches/
 
 # SQLite Database
 /db/dev.db

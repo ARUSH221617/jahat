@@ -2,3 +2,5 @@
 build/
 .packages
 pubspec.lock.bak
+android/local.properties
+android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java
