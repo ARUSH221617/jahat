@@ -5,7 +5,7 @@
 **Status:** Draft for implementation  
 **Target repository:** `ARUSH221617/jahat`  
 **Target application:** `apps/web` (existing Jahat Next.js website)  
-**Delivery model:** One complete, production-ready release. All requirements below are mandatory release acceptance requirements; no MVP, priority tiers, or deferred feature phases.
+**Delivery model:** One complete, production-ready release for active destinations. Destinations explicitly marked **Pending** in Section 3 (`Study planner / focus hub`, `/downloads`, `/parent`) are held for later and excluded from the current release gate.
 
 ## 1. Product intent
 
@@ -43,26 +43,26 @@ Never trust a role, purchase status, exam result, mastery score, reward value or
 
 ## 3. Information architecture and navigation
 
-Retain the existing public routes. Establish one protected user-area shell using the existing URL conventions; the following logical paths are illustrative and must be mapped to actual existing routes without collisions or broken deep links.
+Retain the existing public routes and the existing `/dashboard/learn/[lesson-slug]` lesson player. Place the new protected user-area shell under `/learn`. The following paths reflect the target routing structure; destinations marked **Pending** are deferred for now and excluded from the current release gate.
 
-| Destination | Persian label | Content |
-| --- | --- | --- |
-| `/dashboard` | خانه | Personalized home, resume, daily quests, study plan, courses and upcoming work |
-| `/roadmap`, `/roadmap/:courseId` | نقشه راه | Purchased course worlds, chapters, stepping stones, progression |
-| `/gamification`, `/gamification/pet` | جهت‌یار | Hodhod sanctuary, pet care, rewards, quests and shop |
-| `/chat`, `/chat/:roomId` | گفتگو | Support, teachers, groups, messages and AI entry |
-| `/profile` | پروفایل | Profile, learning stats, access and account management |
-| `/player/:lessonId` | درس | Interactive lesson player with chapter/timestamp deep links |
-| `/exams`, `/exam/:examId`, `/exam/boss/:examId`, `/exam/result/:submissionId` | آزمون‌ها | Exams, battles, submissions and results |
-| `/remedial`, `/remedial/:submissionId` | رفع اشکال | AI analysis, learning gaps and recommended review |
-| Review / SRS | مرور | Leitner flashcards, due reviews and history |
-| Study planner / focus hub | مدیریت زمان | Pomodoro, planning, tasks, matrix and time blocks |
-| `/gamification/leaderboard` | لیگ‌ها | Leaderboard, leagues, challenges and duels |
-| `/notifications` | اعلان‌ها | Read/unread notifications and actionable deep links |
-| `/reports` | گزارش‌ها | Progress, mastery, learning and study history |
-| `/settings`, `/settings/chat`, `/settings/ai`, `/profile/edit` | تنظیمات | Preferences, privacy, AI/chat controls, device sessions |
-| `/downloads` | دانلودها | Available offline resources, storage and synchronization |
-| `/parent` | پنل والدین | Linked student summaries, reports and parent-created rewards |
+| Destination | Persian label | Content | Status |
+| --- | --- | --- | --- |
+| `/learn` | خانه | Personalized home, resume, daily quests, courses and upcoming work | Active |
+| `/learn/roadmap`, `/learn/roadmap/:courseId` | نقشه راه | Purchased course worlds, chapters, stepping stones, progression | Active |
+| `/learn/gamification`, `/learn/gamification/pet` | جهت‌یار | Hodhod sanctuary, pet care, rewards, quests and shop | Active |
+| `/learn/chat`, `/learn/chat/:roomId` | گفتگو | Support, teachers, groups, messages and AI entry | Active |
+| `/learn/profile` | پروفایل | Profile, learning stats, access and account management | Active |
+| `/dashboard/learn/[lesson-slug]` | درس | Existing interactive video player with all needed features (`apps/web/src/app/(learn)/dashboard/learn/[slug]/LearnDashboardClient.tsx`); link to and reuse this route from `/learn` | Existing |
+| `/learn/exams`, `/learn/exam/:examId`, `/learn/exam/boss/:examId`, `/learn/exam/result/:submissionId` | آزمون‌ها | Exams, battles, submissions and results | Active |
+| `/learn/remedial`, `/learn/remedial/:submissionId` | رفع اشکال | AI analysis, learning gaps and recommended review | Active |
+| `/learn/review` (Review / SRS) | مرور | Leitner flashcards, due reviews and history | Active |
+| Study planner / focus hub | مدیریت زمان | Pomodoro, planning, tasks, matrix and time blocks | **Pending** |
+| `/learn/gamification/leaderboard` | لیگ‌ها | Leaderboard, leagues, challenges and duels | Active |
+| `/learn/notifications` | اعلان‌ها | Read/unread notifications and actionable deep links | Active |
+| `/learn/reports` | گزارش‌ها | Progress, mastery, learning and study history | Active |
+| `/learn/settings`, `/learn/settings/chat`, `/learn/settings/ai`, `/learn/profile/edit` | تنظیمات | Preferences, privacy, AI/chat controls, device sessions | Active |
+| `/downloads` | دانلودها | Available offline resources, storage and synchronization | **Pending** |
+| `/parent` | پنل والدین | Linked student summaries, reports and parent-created rewards | **Pending** |
 
 **Mobile:** preserve the app's five destination items in RTL reading order — Roadmap, Jahat-Yar, Home (center), Chat and Profile. Persistent safe-area-aware bottom navigation with clearly indicated selection. Secondary tools are reachable from relevant screens and an accessible menu; do not overwhelm the five-tab bar.
 
@@ -112,6 +112,8 @@ All flows are equally required for release.
 
 ### US-04 — Learn with interactive, access-controlled video
 **As a student, I want to study lessons interactively with a reliable player.**
+
+> **Existing implementation:** The interactive video player with all needed features already exists at `/dashboard/learn/[lesson-slug]` (`apps/web/src/app/(learn)/dashboard/learn/[slug]/LearnDashboardClient.tsx`). Integrate and route lesson links from `/learn` to this existing player rather than building a duplicate route under `/learn`.
 
 1. Open a lesson from Home, roadmap, an AI link or a timestamped comment; enforce entitlement and active session.
 2. Present a 16:9 player, smart chapters, play/pause, speed, seeking, quality, fullscreen/theater, subtitles/transcript where available, and accessible controls. Restore saved playback position.
@@ -171,7 +173,9 @@ All flows are equally required for release.
 
 **Acceptance:** Transactional ledger or equivalent authoritative reward service, atomic balances, idempotent claims, no negative balance or double spend. Celebrations reflect actual achievements only. Rewards, pet state and account balances remain consistent across platforms. No purchase-pressure dark patterns, shaming, or paid randomized rewards for minors.
 
-### US-09 — Manage study time and focus
+### US-09 — Manage study time and focus *(Pending)*
+> **Status:** Pending for now (deferred with the `Study planner / focus hub` destination).
+
 **As a student, I want to plan and complete a productive study session.**
 
 1. Open the time management hub from Home or profile tools; define or edit study goals, tasks, Eisenhower matrix and time blocks using Persian calendar presentation where applicable.
@@ -184,6 +188,8 @@ All flows are equally required for release.
 **Acceptance:** A backgrounded or refreshed tab reconciles with server time and session state; replaying a session does not duplicate rewards. Browser notifications and calendar permissions are optional; denied permissions do not block study.
 
 ### US-10 — Reports, parent linking and support
+> **Status note:** Student reports (`/learn/reports`) are active; the `/parent` panel and parent-linking UI are **Pending** for now.
+
 **As a student or authorized parent, I want trustworthy learning reports.**
 
 1. Student opens reports for real course completion, scores, mastery/weaknesses, review, streaks and study time; filter by course/date and view underlying activities.
@@ -200,7 +206,7 @@ All flows are equally required for release.
 1. View/edit permitted profile fields, avatar, accessibility preferences, theme, notifications, AI/chat preferences and order/enrollment history.
 2. View registered devices and active sessions. Register up to three devices and allow at most two simultaneous sessions per account; deny the third simultaneous session. Provide safe revocation and reauthentication. Do not count ordinary tabs as separate physical devices or rely on invasive fingerprinting.
 3. Install the PWA on browser/OS combinations that support it; use the regular site otherwise. Handle valid notification permission requests and deep links.
-4. View explicitly available offline resources and cached own-account progress/roadmaps, with status and storage/eviction controls. Queue only permitted offline actions for idempotent reconciliation. Show stale state and sync status, never imply online verification occurred offline.
+4. *(Pending — `/downloads`)* View explicitly available offline resources and cached own-account progress/roadmaps, with status and storage/eviction controls. Queue only permitted offline actions for idempotent reconciliation. Show stale state and sync status, never imply online verification occurred offline.
 5. Logout/revoke clears authenticated cached private content and pending sensitive requests; session expiry returns to sign-in and preserves only safe destination context.
 
 **Acceptance:** Native and web share an account, entitlements and canonical progress. Offline user-data caches must be partitioned and wiped at sign-out. Respect browser storage limits and session constraints.
@@ -291,7 +297,7 @@ A single release is acceptable only when all user journeys US-01–US-11 and req
 - [ ] Normal exam, boss battle, timed expiry, written-answer/AI-draft moderation, results, adaptive remediation and SRS workflows pass.
 - [ ] AI chat, voice consent/fallback, human support messaging, attachments, moderation, notifications and reconnect pass authorization and error tests.
 - [ ] Reward cap, claims, pet actions, streak repairs, cosmetic purchases, leaderboards, challenges/duels, bounties and economy transaction consistency pass.
-- [ ] Focus and study planner, calendar integration, reports, parent permissions, account settings, device/session controls and PWA/offline behavior pass.
+- [ ] Reports (`/learn/reports`), account settings, device/session controls and PWA behavior pass (`Study planner / focus hub`, `/downloads`, and `/parent` are **Pending** for now).
 - [ ] Verify same-account progress, enrollment, rewards and reports against native API contracts; validate shared migrations and existing app regression compatibility.
 - [ ] All UI screens match the Jahat living-world design direction and are visually checked in RTL light/dark, mobile/tablet/desktop and reduced-motion modes. No clip/overflow, missing states, decorative filler or unusable controls.
 - [ ] Accessibility checks (automated and keyboard/screen-reader spot checks), real-device/browser tests (Chromium, Firefox, Safari/iOS where relevant), load/security tests and representative performance measurements pass documented criteria.
