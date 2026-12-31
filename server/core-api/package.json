@@ -10,8 +10,9 @@
     "start": "node dist/main.js",
     "test": "tsx --test \"test/**/*.test.ts\"",
     "db:generate": "prisma generate",
-    "db:push": "prisma db push --skip-generate",
+    "db:push": "node -e \"console.error('Core API schema push is disabled. See docs/guidline.md for the database migration workflow.'); process.exitCode = 1\" --",
     "db:migrate": "prisma migrate dev",
+    "db:migrate:status": "prisma migrate status",
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio"
   },

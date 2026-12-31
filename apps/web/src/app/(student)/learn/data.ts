@@ -62,16 +62,35 @@ export async function core<T>(path: string, body?: object) {
     ...(body ? { method: "POST", body: JSON.stringify(body) } : {}),
   });
 }
+export interface AchievementCatalogEntry {
+  id: string;
+  code: string;
+  title: string;
+  description: string;
+  icon: string;
+  color: string;
+  xpReward: number;
+  gemsReward: number;
+  isUnlocked: boolean;
+  unlockedAt: string | null;
+}
+
 export const game = cache(() =>
   core<{
     totalXp: number;
     currentLevel: number;
     gems: number;
+    coins?: number;
     streakDays: number;
+    isStreakActiveToday?: boolean;
     leagueTier: string;
+    rank?: number | null;
     levelMinXp: number;
     levelMaxXp: number;
-    achievementCatalog: { title: string; id: string; isUnlocked: boolean }[];
+    totalCompletedLessons?: number;
+    totalDefeatedBosses?: number;
+    unlockedAchievements?: string[];
+    achievementCatalog: AchievementCatalogEntry[];
   }>("gamification/profile"),
 );
 export const pathFor = cache(async (id: string) => {

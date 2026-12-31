@@ -8,12 +8,45 @@ export async function begin(id: string) {
   await core("exams/" + exam.id + "/start", {});
   revalidatePath("/learn", "layout");
 }
-export async function leave(id: string) {
+export async function leave(
+  id: string,
+  eventId?: string,
+): Promise<{ exitCount?: number; zeroed?: boolean }> {
   if (!/^[\w-]+$/.test(id)) throw Error("Invalid attempt");
-  await core("exams/submissions/" + id + "/exits", {
-    eventId: crypto.randomUUID(),
-    occurredAt: new Date().toISOString(),
+  const safeEventId =
+    eventId &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      eventId,
+    )
+      ? eventId
+      : crypto.randomUUID();
+  const res = await core<{ exitCount?: number; zeroed?: boolean } | void>(
+    "exams/submissions/" + id + "/exits",
+    {
+      eventId: safeEventId,
+      occurredAt: new Date().toISOString(),
+    },
+  );
+  if (res && typeof res === "object" && typeof res.exitCount === "number") {
+    return {
+      exitCount: res.exitCount,
+      zeroed: Boolean(res.zeroed ?? res.exitCount > 3),
+    };
+  }
+  const { id: userId } = await student();
+  const sub = await db.examSubmission.findFirst({
+    where: { id, userId },
+    select: {
+      exitPenaltyApplied: true,
+      _count: { select: { exitEvents: true } },
+    },
   });
+  if (!sub) return {};
+  const exitCount = sub._count.exitEvents;
+  return {
+    exitCount,
+    zeroed: sub.exitPenaltyApplied || exitCount > 3,
+  };
 }
 async function attempt(id: string) {
   const { id: userId } = await student();

@@ -166,6 +166,16 @@ flowchart TD
   pnpm db:generate
   ```
 
+#### Core API production database updates
+
+Run `pnpm db:migrate` only with a development database configured. The Core API reads both `DATABASE_URL` and `DIRECT_URL`. The workspace's `pnpm db:push` command exits before invoking Prisma.
+
+1. Run `pnpm db:migrate:status` against the intended database to inspect its migration history. If the schema was managed with `db push`, compare the live schema with the checked-in migrations and reconcile the history before deploying. Some historical migrations drop tables or columns, and the migration chain assumes some tables already exist.
+2. Take a backup and test the restore in isolation. Review every pending SQL file and rehearse the exact deployment against the restored copy. Compare user counts and affected data before and after the rehearsal.
+3. Use `pnpm --filter @jahat/core-api exec prisma migrate deploy` after the history and rehearsal checks pass.
+
+The existing `20261207120000_roadmap_status_enums` migration converts the two legacy text columns in place. Review the current status values and counts against its mapping before deployment. Several legacy aliases become canonical enum values, and unmatched values fall back to `LOCKED` or `IN_PROGRESS`. Resolve unexpected values before applying the migration.
+
 ### گام ۲: به‌روزرسانی قراردادهای اشتراکی (`packages/api-contracts`)
 - مشخصات ورودی و خروجی اندپوینت‌ها را در `docs/openapi.json` یا اینترفیس‌های DTO در `packages/shared-types` ثبت نمایید.
 - تایپ‌های خودکار کلاینت SDK را جنریت کنید.

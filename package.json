@@ -13,6 +13,7 @@
     "db:generate": "pnpm --filter @jahat/core-api db:generate",
     "db:push": "pnpm --filter @jahat/core-api db:push",
     "db:migrate": "pnpm --filter @jahat/core-api db:migrate",
+    "db:migrate:status": "pnpm --filter @jahat/core-api db:migrate:status",
     "db:seed": "pnpm --filter @jahat/core-api db:seed",
     "db:studio": "pnpm --filter @jahat/core-api db:studio",
     "web:dev": "pnpm --filter @jahat/web dev",

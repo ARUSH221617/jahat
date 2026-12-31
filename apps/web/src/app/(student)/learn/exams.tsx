@@ -3,52 +3,82 @@ import Link from "next/link";
 import { db } from "@/lib/db";
 import { eligible, student, courses } from "./data";
 import Timer from "./timer";
-import { begin } from "./exam-actions";
+import ExamsListClient, { type ExamLatestSubmission } from "./exams-list-client";
+import ExamPreviewConfirm from "./exam-preview-confirm";
 import { Results } from "./study";
-import { BookOpen, Clock3, ShieldCheck, Swords } from "lucide-react";
+import { BookOpen, Clock3, ShieldCheck } from "lucide-react";
 import "./exam.css";
+
+const faNumber = new Intl.NumberFormat("fa-IR");
+const persianDate = new Intl.DateTimeFormat("fa-IR", {
+  calendar: "persian",
+  dateStyle: "medium",
+  timeZone: "Asia/Tehran",
+});
+
 export async function Exams() {
-  const ids = (await courses()).map((c) => c.id);
-  const exams = await db.exam.findMany({
-    where: { courseId: { in: ids }, questions: { some: {} } },
-    include: { _count: { select: { questions: true } } },
-  });
+  const [{ id: userId }, enrolled] = await Promise.all([student(), courses()]);
+  const ids = enrolled.map((c) => c.id);
+  const courseTitles = new Map(enrolled.map((c) => [c.id, c.product.title]));
+
+  const exams = ids.length
+    ? await db.exam.findMany({
+        where: { courseId: { in: ids }, questions: { some: {} } },
+        include: { _count: { select: { questions: true } } },
+        orderBy: { createdAt: "desc" },
+      })
+    : [];
+
+  const examIds = exams.map((e) => e.id);
+  const submissions = examIds.length
+    ? await db.examSubmission.findMany({
+        where: { userId, examId: { in: examIds } },
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          examId: true,
+          status: true,
+          totalScore: true,
+          isPassed: true,
+          submittedAt: true,
+          exitPenaltyApplied: true,
+        },
+      })
+    : [];
+
+  const latestByExam = new Map<string, ExamLatestSubmission>();
+  for (const sub of submissions) {
+    const existing = latestByExam.get(sub.examId);
+    // Prefer an active in-progress submission if one exists, otherwise most recent.
+    if (!existing || (!sub.submittedAt && existing.submittedAt)) {
+      latestByExam.set(sub.examId, {
+        id: sub.id,
+        status: sub.status,
+        totalScore: sub.totalScore,
+        isPassed: sub.isPassed,
+        submittedAt: sub.submittedAt ? sub.submittedAt.toISOString() : null,
+        exitPenaltyApplied: sub.exitPenaltyApplied,
+      });
+    }
+  }
+
   return (
     <>
       <h1>آزمون‌ها</h1>
-      {!exams.length ? (
-        <section>
-          <p>فعلاً آزمونی برای دوره‌هایت ثبت نشده است.</p>
-          <Link href="/learn/roadmap">بازگشت به مسیر یادگیری</Link>
-        </section>
-      ) : (
-        <div className="tiles">
-          {exams.map((e) => (
-            <article key={e.id} className="exam-card">
-              {e.type === "BOSS_BATTLE" ? (
-                <Swords aria-hidden="true" />
-              ) : (
-                <BookOpen aria-hidden="true" />
-              )}
-              <h2>
-                <Link
-                  href={
-                    "/learn/exam/" +
-                    (e.type === "BOSS_BATTLE" ? "boss/" : "") +
-                    e.id
-                  }
-                >
-                  {e.title}
-                </Link>
-              </h2>
-              <small>
-                {e._count.questions} پرسش ·{" "}
-                {e.durationMin ? e.durationMin + " دقیقه" : "بدون محدودیت زمان"}
-              </small>
-            </article>
-          ))}
-        </div>
-      )}
+      <ExamsListClient
+        exams={exams.map((e) => ({
+          id: e.id,
+          title: e.title,
+          courseId: e.courseId,
+          courseTitle: courseTitles.get(e.courseId) ?? "دوره",
+          type: e.type,
+          questionCount: e._count.questions,
+          durationMin: e.durationMin,
+          scheduledDate: e.createdAt ? persianDate.format(e.createdAt) : null,
+          latest: latestByExam.get(e.id) ?? null,
+        }))}
+        courses={enrolled.map((c) => ({ id: c.id, title: c.product.title }))}
+      />
       <Results />
     </>
   );
@@ -58,7 +88,10 @@ export async function Exam({ id }: { id: string }) {
     { id: userId } = await student();
   const active = await db.examSubmission.findFirst({
     where: { examId: id, userId, submittedAt: null },
-    include: { answers: true },
+    include: {
+      answers: true,
+      _count: { select: { exitEvents: true } },
+    },
     orderBy: { startedAt: "desc" },
   });
   if (!active)
@@ -66,21 +99,21 @@ export async function Exam({ id }: { id: string }) {
       <section className="exam-preview">
         <Link href="/learn/exams">همهٔ آزمون‌ها</Link>
         <h1>{exam.title}</h1>
-        <p>{exam.description}</p>
+        {exam.description && <p>{exam.description}</p>}
         <ul className="exam-facts">
           <li>
             <BookOpen aria-hidden="true" />
-            {exam._count.questions} پرسش
+            {faNumber.format(exam._count.questions)} پرسش
           </li>
           <li>
             <Clock3 aria-hidden="true" />
             {exam.durationMin
-              ? exam.durationMin + " دقیقه"
+              ? faNumber.format(exam.durationMin) + " دقیقه"
               : "بدون محدودیت زمان"}
           </li>
           <li>
             <ShieldCheck aria-hidden="true" />
-            حد نصاب {exam.passScore}٪
+            حد نصاب {faNumber.format(exam.passScore)}٪
           </li>
         </ul>
         <p>
@@ -88,9 +121,13 @@ export async function Exam({ id }: { id: string }) {
           هر خروج از صفحه ثبت می‌شود. با خروج چهارم نمرهٔ آزمون صفر می‌شود.
         </p>
         {exam._count.questions > 0 && (
-          <form action={begin.bind(null, id)}>
-            <button>تأیید و شروع آزمون</button>
-          </form>
+          <ExamPreviewConfirm
+            examId={id}
+            title={exam.title}
+            questionCount={exam._count.questions}
+            durationMin={exam.durationMin}
+            passScore={exam.passScore}
+          />
         )}
       </section>
     );
@@ -122,6 +159,7 @@ export async function Exam({ id }: { id: string }) {
         key={active.id}
         id={active.id}
         remaining={remaining}
+        initialExitCount={active._count.exitEvents}
         questions={questions.map((q) => {
           const answer = active.answers.find((a) => a.questionId === q.id);
           return { id: q.id, answered: Boolean(answer?.answerText?.trim()) };

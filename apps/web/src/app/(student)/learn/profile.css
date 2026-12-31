@@ -1,0 +1,1035 @@
+/* ==========================================================================
+   Student Profile Page — Recreated from Flutter StudentProfilePage
+   Uses student portal tokens (--paper, --ink, --muted, --line, --blue, --accent)
+   ========================================================================== */
+
+.student .jp-profile {
+  --jp-lip: color-mix(in srgb, var(--line) 88%, #000 12%);
+  --jp-primary: var(--accent, #2d38c8);
+  --jp-primary-soft: color-mix(in srgb, var(--jp-primary) 13%, var(--paper));
+  --jp-primary-border: color-mix(in srgb, var(--jp-primary) 35%, transparent);
+  --jp-xp: #f59e0b;
+  --jp-xp-ink: #b45309;
+  --jp-streak: #f97316;
+  --jp-gems: #06b6d4;
+  --jp-success: #10b981;
+
+  position: relative;
+  display: grid;
+  gap: 24px;
+  max-inline-size: 960px;
+  margin-inline: auto;
+  padding-block: 6px 32px;
+}
+
+.student[data-theme="dark"] .jp-profile,
+.dark .student:not([data-theme="light"]) .jp-profile {
+  --jp-lip: #0b1322;
+  --jp-xp-ink: #fbbf24;
+  --jp-primary-soft: color-mix(in srgb, #6366f1 22%, var(--paper));
+  --jp-primary-border: color-mix(in srgb, #818cf8 45%, transparent);
+}
+
+@media (prefers-color-scheme: dark) {
+  .student:not([data-theme="light"], [data-theme="dark"]) .jp-profile {
+    --jp-lip: #0b1322;
+    --jp-xp-ink: #fbbf24;
+    --jp-primary-soft: color-mix(in srgb, #6366f1 22%, var(--paper));
+    --jp-primary-border: color-mix(in srgb, #818cf8 45%, transparent);
+  }
+}
+
+.student .jp-sr-only {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Toast */
+.student .jp-toast {
+  position: fixed;
+  z-index: 60;
+  inset-block-end: calc(88px + env(safe-area-inset-bottom));
+  inset-inline: 16px;
+  margin-inline: auto;
+  max-inline-size: 420px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  box-shadow: 0 12px 30px #00000028;
+}
+
+.student .jp-toast.is-success {
+  background: #065f46;
+  color: #ecfdf5;
+  border: 1.5px solid #34d399;
+}
+
+.student .jp-toast.is-error {
+  background: #7f1d1d;
+  color: #fef2f2;
+  border: 1.5px solid #f87171;
+}
+
+/* ==========================================================================
+   SECTION 1: INFO (Floating Avatar + Tactile Card + Badges Row)
+   ========================================================================== */
+
+.student .jp-hero-wrap {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+}
+
+.student .jp-header-stack {
+  position: relative;
+  inline-size: min(100%, 320px);
+  padding-block-start: 55px;
+}
+
+.student .jp-avatar-slot {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 0;
+  inset-inline-start: 50%;
+  transform: translateX(50%);
+  inline-size: 110px;
+  block-size: 110px;
+}
+
+.student .jp-avatar-ring {
+  inline-size: 110px;
+  block-size: 110px;
+  padding: 3px;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 2.5px solid var(--jp-primary);
+  box-shadow: 0 4px 12px #00000020;
+  overflow: hidden;
+}
+
+.student .jp-avatar-img,
+.student .jp-avatar-fallback {
+  inline-size: 100%;
+  block-size: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: grid;
+  place-items: center;
+}
+
+.student .jp-avatar-fallback {
+  background: var(--jp-primary-soft);
+  color: var(--jp-primary);
+  font-size: 2.1rem;
+  font-weight: 900;
+}
+
+.student .jp-avatar-edit-btn {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  display: grid;
+  place-items: center;
+  inline-size: 30px;
+  block-size: 30px;
+  min-block-size: 30px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid var(--paper);
+  background: var(--jp-primary);
+  color: #fff;
+  box-shadow: 0 2px 6px #00000033;
+}
+
+.student .jp-avatar-edit-btn:active {
+  transform: scale(0.95);
+  box-shadow: 0 1px 4px #00000033;
+}
+
+.student .jp-btn-spinner {
+  inline-size: 14px;
+  block-size: 14px;
+  border-radius: 50%;
+  border: 2px solid #ffffff55;
+  border-block-start-color: #fff;
+  animation: jp-spin 0.7s linear infinite;
+}
+
+@keyframes jp-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.student .jp-avatar-star-badge {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: 0;
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: 50%;
+  background: #f59e0b;
+  color: #fff;
+  border: 2px solid var(--paper);
+  box-shadow: 0 2px 6px #00000028;
+}
+
+.student .jp-info-card-lip {
+  margin: 0;
+  padding: 0 0 4px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--jp-lip);
+  box-shadow: none;
+}
+
+.student .jp-info-card {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 66px 24px 24px;
+  background: var(--paper);
+  border: 2px solid var(--line);
+  border-radius: 22px;
+  text-align: center;
+}
+
+.student .jp-user-name {
+  margin: 0;
+  font-size: clamp(1.3rem, 2.5vw, 1.6rem);
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.student .jp-grade-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: var(--jp-primary-soft);
+  border: 1.5px solid var(--jp-primary-border);
+  color: var(--blue);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.student .jp-mobile-text {
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Info Badges Row */
+.student .jp-info-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.student .jp-badge-lip {
+  padding-block-end: 2.5px;
+  border-radius: 999px;
+}
+
+.student .jp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  border: 1.5px solid transparent;
+}
+
+.student .jp-badge-level {
+  background: color-mix(in srgb, var(--jp-primary) 38%, transparent);
+}
+.student .jp-badge-level .jp-badge {
+  background: var(--jp-primary-soft);
+  border-color: var(--jp-primary-border);
+  color: var(--blue);
+}
+
+.student .jp-badge-xp {
+  background: color-mix(in srgb, var(--jp-xp) 42%, transparent);
+}
+.student .jp-badge-xp .jp-badge {
+  background: color-mix(in srgb, var(--jp-xp) 16%, var(--paper));
+  border-color: color-mix(in srgb, var(--jp-xp) 45%, transparent);
+  color: var(--jp-xp-ink);
+}
+
+.student .jp-badge-streak {
+  background: color-mix(in srgb, var(--jp-streak) 38%, transparent);
+}
+.student .jp-badge-streak .jp-badge {
+  background: color-mix(in srgb, var(--jp-streak) 15%, var(--paper));
+  border-color: color-mix(in srgb, var(--jp-streak) 42%, transparent);
+  color: var(--jp-streak);
+}
+
+/* ==========================================================================
+   SECTION 2: QUICK STATS GRID
+   ========================================================================== */
+
+.student .jp-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+@media (min-width: 900px) {
+  .student .jp-stats-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.student .jp-stat-lip {
+  padding-block-end: 3px;
+  border-radius: 16px;
+  background: var(--jp-lip);
+}
+
+.student .jp-stat-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  block-size: 100%;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--paper);
+  border: 2px solid var(--line);
+}
+
+.student .jp-stat-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: 12px;
+  color: var(--stat-color);
+  background: color-mix(in srgb, var(--stat-color) 14%, var(--paper));
+  border: 1.5px solid color-mix(in srgb, var(--stat-color) 32%, transparent);
+}
+
+.student .jp-stat-copy {
+  min-inline-size: 0;
+  display: grid;
+  gap: 1px;
+}
+
+.student .jp-stat-label {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.student .jp-stat-value {
+  font-size: clamp(0.95rem, 1.8vw, 1.08rem);
+  font-weight: 800;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.student .jp-stat-sub {
+  font-size: 0.68rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ==========================================================================
+   SHARED PANEL (Achievements & Timeline)
+   ========================================================================== */
+
+.student .jp-panel {
+  margin: 0;
+  padding: 20px 18px;
+  border-radius: 20px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  box-shadow: 0 3px 10px var(--shadow);
+}
+
+.student .jp-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-block-end: 18px;
+}
+
+.student .jp-panel-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.student .jp-panel-title-wrap h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.student .jp-panel-subtitle {
+  margin: 2px 0 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.student .jp-panel-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 36px;
+  block-size: 36px;
+  border-radius: 11px;
+}
+
+.student .jp-panel-icon-amber {
+  background: color-mix(in srgb, var(--jp-xp) 18%, var(--paper));
+  color: var(--jp-xp-ink);
+}
+
+.student .jp-panel-icon-primary {
+  background: var(--jp-primary-soft);
+  color: var(--blue);
+}
+
+.student .jp-count-pill {
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--blue);
+  background: var(--jp-primary-soft);
+  border: 1px solid var(--jp-primary-border);
+}
+
+/* ==========================================================================
+   SECTION 3: ACHIEVEMENTS HORIZONTAL SLIDER
+   ========================================================================== */
+
+.student .jp-achievements-track {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  padding: 6px 2px 10px;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+
+.student .jp-ach-item {
+  flex: 0 0 88px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 4px;
+  min-block-size: auto;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  text-align: center;
+  transition: transform 140ms ease, background-color 140ms ease;
+}
+
+.student .jp-ach-item:hover {
+  background: var(--soft);
+  transform: translateY(-2px);
+}
+
+.student .jp-ach-item:active {
+  transform: scale(0.97);
+  box-shadow: none;
+}
+
+.student .jp-ach-circle-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 66px;
+  block-size: 66px;
+}
+
+.student .jp-ach-circle {
+  display: grid;
+  place-items: center;
+  inline-size: 66px;
+  block-size: 66px;
+  border-radius: 50%;
+}
+
+.student .jp-ach-item.is-unlocked .jp-ach-circle {
+  color: var(--ach-color);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ach-color) 28%, var(--paper)),
+    color-mix(in srgb, var(--ach-color) 10%, var(--paper))
+  );
+  border: 2px solid var(--ach-color);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--ach-color) 32%, transparent);
+}
+
+.student .jp-ach-item.is-locked .jp-ach-circle {
+  color: color-mix(in srgb, var(--muted) 55%, transparent);
+  background: color-mix(in srgb, var(--line) 42%, var(--paper));
+  border: 1.5px solid var(--line);
+}
+
+.student .jp-ach-img {
+  object-fit: contain;
+}
+
+.student .jp-ach-status-dot {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline-start: 0;
+  display: grid;
+  place-items: center;
+  inline-size: 20px;
+  block-size: 20px;
+  border-radius: 50%;
+  color: #fff;
+  border: 2px solid var(--paper);
+}
+
+.student .jp-ach-item.is-unlocked .jp-ach-status-dot {
+  background: #10b981;
+}
+
+.student .jp-ach-item.is-locked .jp-ach-status-dot {
+  background: #64748b;
+}
+
+.student .jp-ach-title {
+  font-size: 0.72rem;
+  font-weight: 700;
+  max-inline-size: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.student .jp-ach-item.is-locked .jp-ach-title {
+  color: color-mix(in srgb, var(--muted) 75%, transparent);
+  font-weight: 500;
+}
+
+.student .jp-ach-xp {
+  font-size: 0.64rem;
+  font-weight: 800;
+}
+
+.student .jp-ach-item.is-unlocked .jp-ach-xp {
+  color: var(--ach-color);
+}
+
+.student .jp-ach-item.is-locked .jp-ach-xp {
+  color: color-mix(in srgb, var(--muted) 62%, transparent);
+}
+
+/* ==========================================================================
+   SECTION 4: LEADERBOARD (جدول برترین‌ها)
+   ========================================================================== */
+
+.student .jp-lb-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-end: 20px;
+}
+
+.student .jp-day-chip {
+  min-block-size: 40px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--line) 45%, var(--paper));
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+
+.student .jp-day-chip:active {
+  transform: none;
+  box-shadow: none;
+}
+
+.student .jp-day-chip.is-active {
+  background: var(--jp-primary);
+  color: #fff;
+  border-color: var(--jp-primary);
+  font-weight: 800;
+}
+
+.student .jp-lb-podium {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 10px;
+  padding: 18px 12px 0;
+  margin-block-end: 20px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--sky) 65%, var(--paper));
+  border: 1.5px solid var(--line);
+  overflow: hidden;
+}
+
+.student .jp-podium-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-inline-size: 0;
+  text-align: center;
+}
+
+.student .jp-podium-crown {
+  color: var(--podium-color);
+  margin-block-end: 2px;
+}
+
+.student .jp-podium-avatar {
+  inline-size: 46px;
+  block-size: 46px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--podium-color) 18%, var(--paper));
+  color: var(--podium-color);
+  border: 2px solid var(--podium-color);
+  font-weight: 800;
+  font-size: 0.95rem;
+}
+
+.student .jp-podium-avatar img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.student .jp-podium-name {
+  font-size: 0.8rem;
+  font-weight: 800;
+  max-inline-size: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.student .jp-podium-xp {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--muted);
+  margin-block-end: 6px;
+}
+
+.student .jp-podium-pillar {
+  inline-size: min(100%, 82px);
+  display: grid;
+  place-items: center;
+  border-radius: 12px 12px 0 0;
+  background: color-mix(in srgb, var(--podium-color) 16%, var(--paper));
+  border: 1.5px solid var(--podium-color);
+  border-block-end: 0;
+  color: var(--podium-color);
+  font-size: 1.4rem;
+  font-weight: 900;
+}
+
+.student .jp-lb-list {
+  display: grid;
+  gap: 8px;
+}
+
+.student .jp-lb-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: var(--paper);
+  border: 1.5px solid var(--line);
+  overflow: hidden;
+}
+
+.student .jp-lb-row.is-me {
+  background: var(--jp-primary-soft);
+  border-color: var(--jp-primary-border);
+  padding-inline-start: 18px;
+}
+
+.student .jp-lb-row.is-me::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: 4px;
+  background: var(--jp-primary);
+}
+
+.student .jp-lb-rank {
+  flex: none;
+  inline-size: 28px;
+  text-align: center;
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.student .jp-lb-row.is-me .jp-lb-rank {
+  color: var(--blue);
+}
+
+.student .jp-lb-avatar {
+  flex: none;
+  inline-size: 38px;
+  block-size: 38px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--jp-primary-soft);
+  color: var(--blue);
+  border: 1.5px solid var(--line);
+}
+
+.student .jp-lb-avatar img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.student .jp-lb-user {
+  flex: 1;
+  min-inline-size: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.student .jp-lb-name-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-inline-size: 0;
+}
+
+.student .jp-lb-name {
+  font-size: 0.88rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.student .jp-lb-row.is-me .jp-lb-name {
+  font-weight: 800;
+}
+
+.student .jp-lb-me-tag {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.64rem;
+  font-weight: 800;
+  background: var(--jp-primary);
+  color: #fff;
+}
+
+.student .jp-lb-streak {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.student .jp-lb-streak svg {
+  color: var(--jp-streak);
+}
+
+.student .jp-lb-xp {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--jp-xp-ink);
+  background: color-mix(in srgb, var(--jp-xp) 16%, var(--paper));
+  border: 1px solid color-mix(in srgb, var(--jp-xp) 38%, transparent);
+}
+
+.student .jp-lb-empty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 36px 16px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.student .jp-lb-empty p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+/* ==========================================================================
+   MODALS / BOTTOM SHEETS
+   ========================================================================== */
+
+.student .jp-modal-backdrop {
+  position: fixed;
+  z-index: 50;
+  inset: 0;
+  background: #00000066;
+  backdrop-filter: blur(4px);
+  display: grid;
+  align-items: end;
+  justify-items: center;
+  padding: 12px;
+}
+
+@media (min-width: 640px) {
+  .student .jp-modal-backdrop {
+    align-items: center;
+  }
+}
+
+.student .jp-sheet {
+  position: relative;
+  inline-size: min(100%, 420px);
+  padding: 18px 20px calc(20px + env(safe-area-inset-bottom));
+  border-radius: 24px;
+  background: var(--paper);
+  border: 1.5px solid var(--line);
+  box-shadow: 0 20px 50px #00000038;
+  display: grid;
+  gap: 14px;
+}
+
+.student .jp-sheet-handle {
+  inline-size: 40px;
+  block-size: 4px;
+  border-radius: 999px;
+  background: var(--line);
+  justify-self: center;
+}
+
+.student .jp-sheet-title {
+  margin: 0;
+  text-align: center;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.student .jp-sheet-actions {
+  display: grid;
+  gap: 8px;
+}
+
+.student .jp-sheet-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  inline-size: 100%;
+  min-block-size: 50px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1.5px solid var(--line);
+  background: var(--sky);
+  color: var(--ink);
+  font-size: 0.92rem;
+  font-weight: 700;
+  box-shadow: none;
+  text-decoration: none;
+  justify-content: flex-start;
+}
+
+.student .jp-sheet-item:hover {
+  background: var(--soft);
+  border-color: var(--blue);
+  text-decoration: none;
+}
+
+.student .jp-sheet-item:active {
+  transform: none;
+  box-shadow: none;
+}
+
+.student .jp-sheet-item svg {
+  color: var(--blue);
+  flex: none;
+}
+
+.student .jp-sheet-item.is-muted svg {
+  color: var(--muted);
+}
+
+.student .jp-sheet-close {
+  inline-size: 100%;
+  min-block-size: 46px;
+  background: transparent;
+  color: var(--ink);
+  border: 1.5px solid var(--line);
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+.student .jp-sheet-close:hover {
+  background: var(--soft);
+}
+
+.student .jp-sheet-close:active {
+  transform: none;
+  box-shadow: none;
+}
+
+/* Achievement Detail Modal */
+.student .jp-ach-modal {
+  justify-items: center;
+  text-align: center;
+  padding: 28px 24px 22px;
+}
+
+.student .jp-modal-x {
+  position: absolute;
+  inset-block-start: 14px;
+  inset-inline-start: 14px;
+  display: grid;
+  place-items: center;
+  inline-size: 36px;
+  block-size: 36px;
+  min-block-size: 36px;
+  padding: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  border: 0;
+  box-shadow: none;
+}
+
+.student .jp-modal-x:hover {
+  background: var(--soft);
+  color: var(--ink);
+}
+
+.student .jp-ach-modal-orb {
+  display: grid;
+  place-items: center;
+  inline-size: 90px;
+  block-size: 90px;
+  border-radius: 50%;
+  color: #fff;
+}
+
+.student .jp-ach-modal-orb.is-unlocked {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ach-color) 82%, #fff),
+    var(--ach-color)
+  );
+  box-shadow: 0 0 24px color-mix(in srgb, var(--ach-color) 52%, transparent);
+}
+
+.student .jp-ach-modal-orb.is-locked {
+  background: linear-gradient(135deg, #94a3b8, #475569);
+}
+
+.student .jp-ach-modal-title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.student .jp-ach-modal-desc {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+  line-height: 1.75;
+}
+
+.student .jp-ach-modal-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.student .jp-reward-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  border: 1px solid transparent;
+}
+
+.student .jp-reward-chip.is-xp {
+  background: color-mix(in srgb, var(--jp-xp) 16%, var(--paper));
+  border-color: color-mix(in srgb, var(--jp-xp) 45%, transparent);
+  color: var(--jp-xp-ink);
+}
+
+.student .jp-reward-chip.is-gems {
+  background: color-mix(in srgb, var(--jp-gems) 16%, var(--paper));
+  border-color: color-mix(in srgb, var(--jp-gems) 45%, transparent);
+  color: var(--jp-gems);
+}
+
+.student .jp-reward-chip.is-ok {
+  background: color-mix(in srgb, #10b981 16%, var(--paper));
+  border-color: color-mix(in srgb, #10b981 45%, transparent);
+  color: #10b981;
+}
+
+.student .jp-reward-chip.is-lock {
+  background: color-mix(in srgb, var(--muted) 15%, var(--paper));
+  border-color: color-mix(in srgb, var(--muted) 35%, transparent);
+  color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .student .jp-profile *,
+  .student .jp-profile *::before,
+  .student .jp-profile *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}

@@ -255,6 +255,8 @@ export async function buildApp() {
     }
 
     const candidatePaths = [
+      path.resolve(process.cwd(), 'uploads/images', cleanFilename),
+      path.resolve(process.cwd(), 'uploads/chat', cleanFilename),
       path.resolve(process.cwd(), 'uploads/audio', cleanFilename),
       path.resolve(process.cwd(), 'uploads/avatars', cleanFilename),
       path.resolve(process.cwd(), 'uploads', cleanFilename),
@@ -265,7 +267,7 @@ export async function buildApp() {
     ];
 
     const baseName = path.parse(cleanFilename).name;
-    const fallbackAudioExts = ['.wav', '.mp3', '.m4a', '.aac', '.ogg'];
+    const fallbackAudioExts = ['.wav', '.mp3', '.m4a', '.aac', '.ogg', '.webm'];
     for (const altExt of fallbackAudioExts) {
       candidatePaths.push(path.resolve(process.cwd(), 'uploads/audio', `${baseName}${altExt}`));
       candidatePaths.push(path.resolve(process.cwd(), 'public/audio', `${baseName}${altExt}`));
@@ -289,9 +291,40 @@ export async function buildApp() {
           '.wav': 'audio/wav',
           '.aac': 'audio/aac',
           '.ogg': 'audio/ogg',
+          '.webm': 'video/webm',
+          '.mp4': 'video/mp4',
+          '.mov': 'video/quicktime',
+          '.pdf': 'application/pdf',
+          '.txt': 'text/plain; charset=utf-8',
+          '.zip': 'application/zip',
         };
         const fileSize = stat.size;
-        const contentType = mimeMap[ext] || 'application/octet-stream';
+        const isAudioAsset =
+          p.includes(`${path.sep}audio${path.sep}`) ||
+          cleanFilename.startsWith('voice_');
+        let contentType =
+          ext === '.webm' && isAudioAsset
+            ? 'audio/webm'
+            : mimeMap[ext] || 'application/octet-stream';
+        if (isAudioAsset && fileSize >= 12) {
+          try {
+            const fd = fs.openSync(p, 'r');
+            const head = Buffer.alloc(12);
+            fs.readSync(fd, head, 0, 12, 0);
+            fs.closeSync(fd);
+            if (head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3) {
+              contentType = 'audio/webm';
+            } else if (head.toString('ascii', 0, 4) === 'OggS') {
+              contentType = 'audio/ogg';
+            } else if (head.toString('ascii', 0, 4) === 'RIFF') {
+              contentType = 'audio/wav';
+            } else if (head.toString('ascii', 0, 3) === 'ID3' || (head[0] === 0xff && (head[1] & 0xe0) === 0xe0)) {
+              contentType = 'audio/mpeg';
+            } else if (head.toString('ascii', 4, 8) === 'ftyp') {
+              contentType = 'audio/mp4';
+            }
+          } catch {}
+        }
         reply.header('Accept-Ranges', 'bytes');
         reply.header('X-Content-Type-Options', 'nosniff');
 

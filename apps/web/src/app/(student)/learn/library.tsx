@@ -2,29 +2,26 @@ import { Rewards, aura } from "./rewards";
 import Link from "next/link";
 import Image from "next/image";
 import {
-  ArrowDown,
   ArrowLeft,
   Bell,
   BookOpen,
   ChartNoAxesCombined,
-  Check,
-  ChevronDown,
   ClipboardList,
-  Crown,
   Diamond,
   Flame,
   Layers,
-  LockKeyhole,
+  Lightbulb,
   Map as MapIcon,
   Play,
   Route,
-  Star,
   Zap,
 } from "lucide-react";
 import { db } from "@/lib/db";
 import { student, courses, lesson, game, owned, pathFor } from "./data";
 import { read } from "./actions";
 import { destination } from "./policy";
+import { RoadmapView, type RoadmapViewNode } from "./roadmap-view";
+import { HodhodWelcome } from "./hodhod-welcome";
 import "./world.css";
 
 const numbers = new Intl.NumberFormat("fa-IR");
@@ -32,20 +29,31 @@ const num = (value: number) => numbers.format(value);
 export const date = (d: Date) => d.toLocaleDateString("fa-IR");
 const roadmapHref = (id: string) => "/learn/roadmap/" + encodeURIComponent(id);
 
-export async function Hero({ children }: { children: React.ReactNode }) {
+export async function Hero({
+  children,
+  welcome = false,
+}: {
+  children: React.ReactNode;
+  welcome?: boolean;
+}) {
   const glow = await aura();
+  const style = glow ? { filter: `drop-shadow(0 0 16px ${glow})` } : undefined;
   return (
     <section className="learning-hero">
       <div className="learning-hero-content">{children}</div>
       <div className="learning-hodhod-stage">
-        <Image
-          src="/images/hodhod-pointing.svg"
-          alt="هدهد"
-          width={283}
-          height={283}
-          style={glow ? { filter: `drop-shadow(0 0 16px ${glow})` } : undefined}
-          preload
-        />
+        {welcome ? (
+          <HodhodWelcome style={style} />
+        ) : (
+          <Image
+            src="/images/hodhod-pointing.svg"
+            alt="هدهد"
+            width={283}
+            height={283}
+            style={style}
+            preload
+          />
+        )}
       </div>
     </section>
   );
@@ -53,17 +61,11 @@ export async function Hero({ children }: { children: React.ReactNode }) {
 
 export async function Hud() {
   const g = await game().catch(() => null);
-  if (!g)
-    return (
-      <Link className="learning-hud-retry" href="/learn/gamification">
-        مشاهده وضعیت پاداش‌ها در جهت‌یار{" "}
-        <ArrowLeft aria-hidden="true" size={16} />
-      </Link>
-    );
+  if (!g) return null;
 
   return (
-    <Link className="learning-hud" href="/learn/gamification">
-      <span className="learning-hud-item">
+    <div className="learning-hud" aria-label="وضعیت پیشرفت">
+      <div className="learning-hud-item">
         <span
           className="learning-hud-icon"
           data-stat={g.totalXp > 0 ? "xp" : undefined}
@@ -74,8 +76,8 @@ export async function Hud() {
           <small>سطح {num(g.currentLevel)}</small>
           <strong>{num(g.totalXp)} تجربه</strong>
         </span>
-      </span>
-      <span className="learning-hud-item">
+      </div>
+      <div className="learning-hud-item">
         <span className="learning-hud-icon" data-stat="gems">
           <Diamond aria-hidden="true" size={18} />
         </span>
@@ -83,8 +85,8 @@ export async function Hud() {
           <small>موجودی</small>
           <strong>{num(g.gems)} الماس</strong>
         </span>
-      </span>
-      <span className="learning-hud-item">
+      </div>
+      <div className="learning-hud-item">
         <span className="learning-hud-icon" data-stat="streak">
           <Flame aria-hidden="true" size={19} />
         </span>
@@ -92,8 +94,8 @@ export async function Hud() {
           <small>تداوم یادگیری</small>
           <strong>{num(g.streakDays)} روز</strong>
         </span>
-      </span>
-    </Link>
+      </div>
+    </div>
   );
 }
 
@@ -151,7 +153,7 @@ export async function Library({ home = false }: { home?: boolean }) {
     <div className="learning-world-page">
       {home ? (
         <>
-          <Hero>
+          <Hero welcome>
             <h1>
               {name ? (
                 <>
@@ -295,6 +297,15 @@ export async function Library({ home = false }: { home?: boolean }) {
                 <small>آزمون‌ها و نتایج</small>
               </span>
             </Link>
+            <Link href="/learn/remedial">
+              <span className="learning-heading-icon">
+                <Lightbulb aria-hidden="true" size={21} />
+              </span>
+              <span>
+                <strong>رفع اشکال</strong>
+                <small>تحلیل و تمرین اشتباهات</small>
+              </span>
+            </Link>
             <Link href="/learn/reports">
               <span className="learning-heading-icon">
                 <ChartNoAxesCombined aria-hidden="true" size={21} />
@@ -366,6 +377,57 @@ export async function Road({ id }: { id: string }) {
     nodes.find((n) => n.state?.status === "IN_PROGRESS") ??
     nodes.find((n) => n.state?.status === "AVAILABLE");
   const completed = nodes.filter((n) => n.state?.status === "COMPLETED").length;
+  const viewNodes: RoadmapViewNode[] = nodes.map((node, index) => {
+    const previous = nodes[index - 1];
+    const status = node.state?.status ?? null;
+    const isBoss = node.type === "BOSS_BATTLE";
+    const canOpen =
+      status === "AVAILABLE" ||
+      status === "IN_PROGRESS" ||
+      status === "FAILED" ||
+      status === "COMPLETED";
+    const isActive = node.id === active?.id;
+    const href = node.examId
+      ? "/learn/exam/" +
+        (isBoss ? "boss/" : "") +
+        encodeURIComponent(node.examId)
+      : node.lessonId
+        ? lesson(slug, node.lessonId)
+        : null;
+    const prerequisite = node.requiredNodeId
+      ? byId.get(node.requiredNodeId)
+      : previous;
+    const chapterKey = node.chapter?.id || node.chapter?.title || "default";
+    const ctaLabel = node.examId
+      ? isBoss
+        ? "شروع نبرد غول"
+        : "ورود به آزمون"
+      : status === "IN_PROGRESS"
+        ? "ادامه درس"
+        : "مشاهده درس";
+
+    return {
+      id: node.id,
+      title: node.title,
+      description: node.description ?? null,
+      chapterKey,
+      chapterTitle: node.chapter?.title ?? null,
+      type: node.type,
+      activityLabel: activities[node.type] || "فعالیت",
+      status,
+      statusLabel:
+        status && states[status] ? states[status] : "وضعیت در دسترس نیست",
+      stars: node.state?.stars ?? 0,
+      xpReward: node.xpReward ?? 0,
+      isBoss,
+      isActive,
+      canOpen,
+      href,
+      ctaLabel,
+      lockHint: status === "LOCKED" ? lockHint(node, prerequisite) : null,
+    };
+  });
+
   return (
     <div className="learning-world-page">
       <nav className="learning-course-switcher" aria-label="تغییر دوره">
@@ -408,132 +470,7 @@ export async function Road({ id }: { id: string }) {
         )}
       </div>
       {nodes.length ? (
-        <>
-          {active && (
-            <a
-              className="learning-road-jump"
-              href={`#${encodeURIComponent(active.id)}`}
-            >
-              رفتن به گام بعدی <ArrowDown aria-hidden="true" size={16} />
-            </a>
-          )}
-          <ol aria-label="گام‌های مسیر" className="learning-road-steps">
-            {nodes.map((node, index) => {
-              const previous = nodes[index - 1];
-              const status = node.state?.status;
-              const boss = node.type === "BOSS_BATTLE";
-              const canOpen =
-                status === "AVAILABLE" ||
-                status === "IN_PROGRESS" ||
-                status === "FAILED" ||
-                status === "COMPLETED";
-              const isActive = node.id === active?.id;
-              const Icon =
-                status === "LOCKED"
-                  ? LockKeyhole
-                  : status === "COMPLETED"
-                    ? Check
-                    : boss
-                      ? Crown
-                      : node.lessonId
-                        ? Play
-                        : node.examId
-                          ? ClipboardList
-                          : BookOpen;
-              const target = node.examId
-                ? "/learn/exam/" +
-                  (boss ? "boss/" : "") +
-                  encodeURIComponent(node.examId)
-                : node.lessonId
-                  ? lesson(slug, node.lessonId)
-                  : null;
-              const prerequisite = node.requiredNodeId
-                ? byId.get(node.requiredNodeId)
-                : previous;
-              const newChapter =
-                !previous ||
-                (node.chapter?.id || node.chapter?.title) !==
-                  (previous.chapter?.id || previous.chapter?.title);
-
-              return (
-                <li
-                  key={node.id}
-                  id={node.id}
-                  className="learning-road-step"
-                  data-state={status}
-                  data-boss={boss || undefined}
-                  aria-current={isActive ? "step" : undefined}
-                >
-                  {newChapter && node.chapter && (
-                    <h2 className="learning-chapter-label">
-                      {node.chapter.title}
-                    </h2>
-                  )}
-                  <div className="learning-road-stop">
-                    <div className="learning-road-rail" aria-hidden="true">
-                      <span className="learning-road-marker">
-                        <Icon size={23} />
-                      </span>
-                    </div>
-                    <details className="learning-road-node" open={isActive}>
-                      <summary>
-                        <span className="learning-road-node-label">
-                          <span>{node.title}</span>
-                          <small>
-                            {activities[node.type] || "فعالیت"} ·{" "}
-                            {status && states[status]
-                              ? states[status]
-                              : "وضعیت در دسترس نیست"}
-                          </small>
-                        </span>
-                        {status === "COMPLETED" && !!node.state?.stars && (
-                          <span className="learning-earned-stars">
-                            <Star
-                              aria-hidden="true"
-                              size={15}
-                              fill="currentColor"
-                            />
-                            {num(node.state.stars)} ستاره
-                          </span>
-                        )}
-                        <ChevronDown
-                          className="learning-road-chevron"
-                          aria-hidden="true"
-                          size={17}
-                        />
-                      </summary>
-                      <div className="learning-road-details">
-                        {node.description && <p>{node.description}</p>}
-                        {status === "LOCKED" && (
-                          <p>{lockHint(node, prerequisite)}</p>
-                        )}
-                        {status !== "COMPLETED" && node.xpReward > 0 && (
-                          <p>پاداش تکمیل گام: {num(node.xpReward)} تجربه</p>
-                        )}
-                        {canOpen &&
-                          (target ? (
-                            <Link className="cta" href={target}>
-                              {node.examId
-                                ? "ورود به آزمون"
-                                : status === "IN_PROGRESS"
-                                  ? "ادامه درس"
-                                  : "مشاهده درس"}
-                              <ArrowLeft aria-hidden="true" size={16} />
-                            </Link>
-                          ) : (
-                            <Link href="/learn/chat">
-                              پیگیری با مربی{" "}
-                              <ArrowLeft aria-hidden="true" size={16} />
-                            </Link>
-                          ))}
-                      </div>
-                    </details>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-        </>
+        <RoadmapView nodes={viewNodes} activeId={active?.id ?? null} />
       ) : (
         <section className="learning-empty">
           <span className="learning-heading-icon">

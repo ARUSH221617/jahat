@@ -6,7 +6,6 @@ import Image from "next/image";
 import { StudentInstall } from "./install";
 import {
   Map,
-  Feather,
   House,
   MessagesSquare,
   UserRound,
@@ -18,13 +17,11 @@ import {
   Layers3,
   Lightbulb,
   ChartNoAxesCombined,
-  Trophy,
   Settings,
   WifiOff,
 } from "lucide-react";
 const main = [
   ["roadmap", "نقشه راه", Map],
-  ["gamification", "جهت‌یار", Feather],
   ["", "خانه", House],
   ["chat", "گفتگو", MessagesSquare],
   ["profile", "پروفایل", UserRound],
@@ -34,7 +31,6 @@ const more = [
   ["review", "مرور", Layers3],
   ["remedial", "رفع اشکال", Lightbulb],
   ["reports", "گزارش‌ها", ChartNoAxesCombined],
-  ["gamification/leaderboard", "لیگ‌ها", Trophy],
   ["notifications", "اعلان‌ها", Bell],
   ["settings", "تنظیمات", Settings],
 ] as const;
@@ -55,10 +51,12 @@ export default function Shell({
   children,
   theme,
   motion,
+  fontSize,
 }: {
   children: React.ReactNode;
   theme?: string;
   motion?: string;
+  fontSize?: string;
 }) {
   const path = usePathname(),
     router = useRouter(),
@@ -83,7 +81,7 @@ export default function Shell({
   }, [router]);
   const mood = path.includes("/boss/")
     ? "arena"
-    : ["", "roadmap", "gamification"].includes(part)
+    : ["", "roadmap", "profile"].includes(part)
       ? "world"
       : "study";
   const label =
@@ -97,6 +95,7 @@ export default function Shell({
       className={"student " + mood}
       data-theme={theme}
       data-motion={motion}
+      data-font-size={fontSize || "md"}
     >
       <a className="student-skip" href="#student-content">
         رفتن به محتوا
@@ -111,7 +110,7 @@ export default function Shell({
           />
           جهت
         </Link>
-        <nav className="student-primary" aria-label="مسیرهای اصلی">
+        <nav className="student-primary mb-3" aria-label="مسیرهای اصلی">
           {main.map(([p, name, Icon]) => (
             <Link
               key={p}
@@ -125,14 +124,9 @@ export default function Shell({
             </Link>
           ))}
         </nav>
-        <details className="student-rail-tools" open>
-          <summary>
-            ابزارهای یادگیری <ChevronDown size={16} aria-hidden="true" />
-          </summary>
-          <nav className="student-tool-links" aria-label="ابزارهای یادگیری">
-            <Tools path={path} />
-          </nav>
-        </details>
+        <nav className="student-tool-links" aria-label="ابزارهای یادگیری">
+          <Tools path={path} />
+        </nav>
       </div>
       <main className="student-main" id="student-content" tabIndex={-1}>
         <header className="student-topbar">

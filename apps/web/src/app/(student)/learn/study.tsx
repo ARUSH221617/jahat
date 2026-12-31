@@ -13,6 +13,7 @@ import { student, courses, lesson } from "./data";
 import { addCard, recall } from "./actions";
 import { Remediation } from "./remediation";
 import "./study.css";
+import "./exam.css";
 
 const numbers = new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 1 });
 const dates = new Intl.DateTimeFormat("fa-IR", {
@@ -276,6 +277,22 @@ export async function Results({
       )}
       {list.map((submission) => {
         const pending = submission.status === "PENDING_REVIEW";
+        const penalty = Boolean(submission.exitPenaltyApplied);
+        const hasAnswer = (answer: (typeof answers)[number]) =>
+          Boolean(
+            answer.selectedOption?.trim() ||
+              answer.answerText?.trim() ||
+              answer.uploadedFileUrl?.trim(),
+          );
+        const correctCount = answers.filter(
+          (answer) => hasAnswer(answer) && answer.isCorrect === true,
+        ).length;
+        const wrongCount = answers.filter(
+          (answer) => hasAnswer(answer) && answer.isCorrect === false,
+        ).length;
+        const unansweredCount = answers.filter(
+          (answer) => !hasAnswer(answer),
+        ).length;
         return (
           <section key={submission.id} className="study-result">
             <div className="study-section-heading">
@@ -288,24 +305,49 @@ export async function Results({
               <span
                 className="study-chip"
                 data-outcome={
-                  pending
-                    ? "pending"
-                    : submission.isPassed
-                      ? "pass"
-                      : "practice"
+                  penalty
+                    ? "penalty"
+                    : pending
+                      ? "pending"
+                      : submission.isPassed
+                        ? "pass"
+                        : "practice"
                 }
               >
-                {pending
-                  ? "در انتظار تصحیح"
-                  : submission.isPassed
-                    ? "قبول"
-                    : "نیاز به تمرین"}
+                {penalty
+                  ? "صفر به دلیل خروج"
+                  : pending
+                    ? "در انتظار تصحیح"
+                    : submission.isPassed
+                      ? "قبول"
+                      : "نیاز به تمرین"}
               </span>
             </div>
+            {penalty && (
+              <p className="study-penalty-banner" role="alert">
+                به دلیل بیش از ۳ بار خروج از صفحهٔ آزمون، نمرهٔ این آزمون صفر ثبت شده است.
+              </p>
+            )}
             {!pending && (
               <p className="study-score">
                 <strong>{percent(submission.totalScore)}</strong> نمرهٔ ثبت‌شده
               </p>
+            )}
+            {Boolean(finalized && !mistakes && answers.length > 0) && (
+              <ul className="study-breakdown" aria-label="خلاصه پاسخ‌ها">
+                <li data-kind="correct">
+                  <span>پاسخ درست</span>
+                  <strong>{number(correctCount)}</strong>
+                </li>
+                <li data-kind="wrong">
+                  <span>پاسخ نادرست</span>
+                  <strong>{number(wrongCount)}</strong>
+                </li>
+                <li data-kind="unanswered">
+                  <span>بدون پاسخ</span>
+                  <strong>{number(unansweredCount)}</strong>
+                </li>
+              </ul>
             )}
             {submission.feedback && <p dir="auto">{submission.feedback}</p>}
             {!id ? (

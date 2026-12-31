@@ -21,6 +21,13 @@
   overflow-wrap: anywhere;
 }
 
+.student[data-font-size="sm"] {
+  font-size: 0.9375rem;
+}
+.student[data-font-size="lg"] {
+  font-size: 1.125rem;
+}
+
 .student[data-theme="dark"],
 .dark .student:not([data-theme="light"]) {
   --paper: #172743;
@@ -295,7 +302,7 @@
   position: fixed;
   z-index: 5;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   inset-block-end: 0;
   inset-inline: 0;
   padding: 7px max(5px, env(safe-area-inset-right))

@@ -805,8 +805,22 @@ export const chatRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
     async (request, reply) => {
       const userId = request.authUser!.id;
       let buffer: Buffer | null = null;
-      let filename = `voice_${userId}_${Date.now()}.m4a`;
-      const ALLOWED_AUDIO_EXTS = new Set(['.m4a', '.mp3', '.wav', '.aac', '.ogg']);
+      let rawFilename = '';
+      let rawMimeType = '';
+      const ALLOWED_AUDIO_EXTS = new Set(['.m4a', '.mp3', '.wav', '.aac', '.ogg', '.webm']);
+      const ALLOWED_IMAGE_EXTS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.svg']);
+      const ALLOWED_VIDEO_EXTS = new Set(['.mp4', '.webm', '.mov']);
+      const ALLOWED_DOC_EXTS = new Set([
+        '.pdf',
+        '.doc',
+        '.docx',
+        '.xls',
+        '.xlsx',
+        '.ppt',
+        '.pptx',
+        '.txt',
+        '.zip',
+      ]);
 
       // 1. Multipart stream
       if ((request as any).isMultipart && (request as any).isMultipart()) {
@@ -814,11 +828,8 @@ export const chatRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
           const data = await (request as any).file();
           if (data) {
             buffer = await data.toBuffer();
-            if (data.filename) {
-              const rawExt = path.extname(data.filename).toLowerCase();
-              const ext = ALLOWED_AUDIO_EXTS.has(rawExt) ? rawExt : '.m4a';
-              filename = `voice_${userId}_${Date.now()}${ext}`;
-            }
+            rawFilename = data.filename || '';
+            rawMimeType = (data.mimetype || '').toLowerCase();
           }
         } catch {}
       }
@@ -833,9 +844,16 @@ export const chatRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
           if (rawFile.startsWith('data:audio/')) {
             const matches = rawFile.match(/^data:audio\/([a-zA-Z0-9]+);base64,(.+)$/);
             if (matches) {
-              const rawExt = `.${matches[1].toLowerCase()}`;
-              const ext = ALLOWED_AUDIO_EXTS.has(rawExt) ? rawExt : '.m4a';
-              filename = `voice_${userId}_${Date.now()}${ext}`;
+              rawFilename = `voice.${matches[1].toLowerCase()}`;
+              rawMimeType = `audio/${matches[1].toLowerCase()}`;
+              buffer = Buffer.from(matches[2], 'base64');
+            }
+          } else if (rawFile.startsWith('data:image/')) {
+            const matches = rawFile.match(/^data:image\/([a-zA-Z0-9+]+);base64,(.+)$/);
+            if (matches) {
+              const imgExt = matches[1].toLowerCase().replace('jpeg', 'jpg').replace('svg+xml', 'svg');
+              rawFilename = `image.${imgExt}`;
+              rawMimeType = `image/${matches[1].toLowerCase()}`;
               buffer = Buffer.from(matches[2], 'base64');
             }
           } else {
@@ -845,17 +863,60 @@ export const chatRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
       }
 
       if (buffer) {
-        const MAX_VOICE_SIZE = 25 * 1024 * 1024;
-        if (buffer.length > MAX_VOICE_SIZE) {
-          return reply.status(413).send({ error: 'Audio file too large (max 25MB)' });
+        const MAX_UPLOAD_SIZE = 25 * 1024 * 1024;
+        if (buffer.length > MAX_UPLOAD_SIZE) {
+          return reply.status(413).send({ error: 'File too large (max 25MB)' });
         }
 
-        const uploadDir = path.resolve(process.cwd(), 'uploads/audio');
+        const rawExt = path.extname(rawFilename).toLowerCase();
+        const isImage = rawMimeType.startsWith('image/') || ALLOWED_IMAGE_EXTS.has(rawExt);
+        const isVideo = rawMimeType.startsWith('video/') || (ALLOWED_VIDEO_EXTS.has(rawExt) && !rawMimeType.startsWith('audio/'));
+        const isDoc = !isImage && !isVideo && ALLOWED_DOC_EXTS.has(rawExt);
+
+        let filename: string;
+        let uploadDir: string;
+        let publicUrl: string;
+
+        if (isImage) {
+          const ext = ALLOWED_IMAGE_EXTS.has(rawExt) ? rawExt : '.png';
+          filename = `chat_img_${userId}_${Date.now()}${ext}`;
+          uploadDir = path.resolve(process.cwd(), 'uploads/images');
+          publicUrl = `/api/v1/images/${filename}`;
+        } else if (isVideo) {
+          const ext = ALLOWED_VIDEO_EXTS.has(rawExt) ? rawExt : '.mp4';
+          filename = `chat_vid_${userId}_${Date.now()}${ext}`;
+          uploadDir = path.resolve(process.cwd(), 'uploads/chat');
+          publicUrl = `/api/v1/audio/${filename}`;
+        } else if (isDoc) {
+          const ext = ALLOWED_DOC_EXTS.has(rawExt) ? rawExt : '.bin';
+          filename = `chat_file_${userId}_${Date.now()}${ext}`;
+          uploadDir = path.resolve(process.cwd(), 'uploads/chat');
+          publicUrl = `/api/v1/audio/${filename}`;
+        } else {
+          let sniffedExt = '';
+          if (buffer.length >= 12) {
+            if (buffer[0] === 0x1a && buffer[1] === 0x45 && buffer[2] === 0xdf && buffer[3] === 0xa3) {
+              sniffedExt = '.webm';
+            } else if (buffer.toString('ascii', 0, 4) === 'OggS') {
+              sniffedExt = '.ogg';
+            } else if (buffer.toString('ascii', 0, 4) === 'RIFF') {
+              sniffedExt = '.wav';
+            } else if (buffer.toString('ascii', 0, 3) === 'ID3' || (buffer[0] === 0xff && (buffer[1] & 0xe0) === 0xe0)) {
+              sniffedExt = '.mp3';
+            } else if (buffer.toString('ascii', 4, 8) === 'ftyp') {
+              sniffedExt = '.m4a';
+            }
+          }
+          const ext = sniffedExt || (ALLOWED_AUDIO_EXTS.has(rawExt) ? rawExt : '.m4a');
+          filename = `voice_${userId}_${Date.now()}${ext}`;
+          uploadDir = path.resolve(process.cwd(), 'uploads/audio');
+          publicUrl = `/api/v1/audio/${filename}`;
+        }
+
         await fs.promises.mkdir(uploadDir, { recursive: true });
         const filePath = path.join(uploadDir, filename);
         await fs.promises.writeFile(filePath, buffer);
 
-        const publicUrl = `/api/v1/audio/${filename}`;
         return reply.status(201).send({
           success: true,
           url: publicUrl,
@@ -865,7 +926,7 @@ export const chatRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) =
         });
       }
 
-      return reply.status(400).send({ error: 'No audio file provided' });
+      return reply.status(400).send({ error: 'No file provided' });
     }
   );
 

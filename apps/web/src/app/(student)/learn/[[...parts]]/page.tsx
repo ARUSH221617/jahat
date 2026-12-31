@@ -1,9 +1,10 @@
 import { notFound } from "next/navigation";
 import { Library, Road, Alerts } from "../library";
 import { Chat } from "../chat";
-import { Account, Game } from "../account";
+import { Account } from "../account";
 import { Review, Reports, Results } from "../study";
 import { Exams, Exam } from "../exams";
+import { BossArena } from "../boss-arena";
 export default async function Page({
   params,
   searchParams,
@@ -33,10 +34,6 @@ export default async function Page({
     case "settings/chat":
     case "settings/ai":
       return <Account page={path} />;
-    case "gamification":
-    case "gamification/pet":
-    case "gamification/leaderboard":
-      return <Game page={parts[1] || ""} />;
   }
   const [section, id, sub] = parts;
   if (parts.length <= 2) {
@@ -46,7 +43,7 @@ export default async function Page({
     if (section === "exam" && id) return <Exam id={id} />;
   }
   if (section === "exam" && parts.length === 3) {
-    if (id === "boss") return <Exam id={sub} />;
+    if (id === "boss") return <BossArena id={sub} />;
     if (id === "result") return <Results id={sub} />;
   }
   notFound();

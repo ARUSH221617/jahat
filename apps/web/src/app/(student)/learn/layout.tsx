@@ -13,7 +13,7 @@ export default async function Layout({
 }) {
   const { prefs } = await student();
   return (
-    <Shell theme={prefs.theme} motion={prefs.motion}>
+    <Shell theme={prefs.theme} motion={prefs.motion} fontSize={prefs.fontSize}>
       {children}
     </Shell>
   );
