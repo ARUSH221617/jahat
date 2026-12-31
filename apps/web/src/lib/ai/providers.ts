@@ -4,7 +4,6 @@ import {
   extractReasoningMiddleware,
   wrapLanguageModel,
 } from "ai";
-import { isTestEnvironment } from "../constants";
 import { db } from "@/lib/db";
 import { ChatSDKError } from "@/lib/errors";
 import { getSetting } from "@/lib/settings";
@@ -157,19 +156,6 @@ async function getProviderSource() {
 }
 
 export const getMyProvider = async (selectedChatModel?: string) => {
-  if (isTestEnvironment) {
-    const { artifactModel, chatModel, reasoningModel, titleModel } = await import("./models.mock");
-    return customProvider({
-      languageModels: {
-        "agent": chatModel,
-        "reasoning": reasoningModel,
-        "title-model": titleModel,
-        "artifact-model": artifactModel,
-        ...(selectedChatModel ? { [selectedChatModel]: chatModel } : {}),
-      },
-    });
-  }
-
   // First check if there is a ModelRoutingConfig for "chat"
   const chatRoutingConfig = await db.modelRoutingConfig.findUnique({
     where: { taskName: "chat" },
