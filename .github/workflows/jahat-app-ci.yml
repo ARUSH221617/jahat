@@ -1,6 +1,7 @@
 name: Jahat Flutter App CI
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
@@ -16,6 +17,10 @@ on:
       - 'apps/jahat_app/**'
       - '.github/workflows/jahat-app-ci.yml'
 
+concurrency:
+  group: jahat-app-ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
 jobs:
   analyze_and_test:
     name: Flutter Lint & Test
@@ -27,6 +32,12 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2

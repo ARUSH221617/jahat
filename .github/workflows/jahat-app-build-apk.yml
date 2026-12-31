@@ -1,0 +1,110 @@
+name: Jahat Flutter App Build APK
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: jahat-app-build-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build_android:
+    name: Build Android Release APKs
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/jahat_app
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('apps/jahat_app/android/gradle/wrapper/gradle-wrapper.properties', 'apps/jahat_app/android/**/*.gradle*', 'apps/jahat_app/android/**/*.kts') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      - name: Cache Flutter pub packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.pub-cache
+          key: ${{ runner.os }}-pub-${{ hashFiles('apps/jahat_app/pubspec.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-pub-
+
+      - name: Create .env files from secrets
+        shell: bash
+        env:
+          MAIN_SITE_URL: ${{ secrets.MAIN_SITE_URL }}
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+          API_PREFIX: ${{ secrets.API_PREFIX }}
+          CURRENT_API_VERSION: ${{ secrets.CURRENT_API_VERSION }}
+        run: |
+          printf 'MAIN_SITE_URL=%s\nAPI_BASE_URL=%s\nAPI_PREFIX=%s\nCURRENT_API_VERSION=%s\n' \
+            "$MAIN_SITE_URL" "$API_BASE_URL" "$API_PREFIX" "$CURRENT_API_VERSION" > .env
+          cp .env .env.development
+          cp .env .env.production
+          chmod 600 .env .env.development .env.production
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Extract version from pubspec.yaml
+        id: extract_version
+        shell: bash
+        run: |
+          VERSION=$(awk '/^version:/ {print $2}' pubspec.yaml | tr -d '\r')
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Create keystore & key.properties (if configured)
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_SIGNING_KEYSTORE }}
+          KEY_PROPS_B64: ${{ secrets.ANDROID_SIGNING_KEY_PROPERTIES }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEY_PROPS_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 --decode > android/app/keystore.jks
+            echo "$KEY_PROPS_B64" | base64 --decode > android/key.properties
+          else
+            echo "No signing secrets configured; Gradle will fall back to the debug keystore."
+          fi
+
+      - name: Build release APKs (arm64-v8a & armeabi-v7a)
+        shell: bash
+        env:
+          GRADLE_OPTS: -Dorg.gradle.daemon=false -Dorg.gradle.vfs.watch=false
+        run: |
+          mkdir -p build_final
+          flutter build apk --release --split-per-abi --target-platform android-arm64,android-arm
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "build_final/jahat-v${{ steps.extract_version.outputs.version }}-arm64-v8a.apk"
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "build_final/jahat-v${{ steps.extract_version.outputs.version }}-armeabi-v7a.apk"
+          ls -la build_final
+
+      - name: Upload APK artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: jahat-android-apks-v${{ steps.extract_version.outputs.version }}
+          path: apps/jahat_app/build_final/*.apk
+
+      - name: Cleanup sensitive files
+        if: always()
+        shell: bash
+        run: rm -f .env .env.development .env.production android/app/keystore.jks android/key.properties
