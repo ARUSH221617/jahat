@@ -18,7 +18,7 @@ export function HodhodWelcome({ style }: { style?: CSSProperties }) {
   useEffect(() => {
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const sync = () => {
-      let preference = null;
+      let preference: string | null = null;
       try {
         preference = sessionStorage.getItem(motionKey);
       } catch {
