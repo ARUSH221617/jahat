@@ -13,6 +13,10 @@ import os from "os";
 import http from "http";
 const execFileAsync = promisify(execFile);
 export const VIDEO_TRANSCODE_QUEUE_NAME = "video-transcoding-queue";
+const isTestEnv = Boolean(process.env.NODE_TEST_CONTEXT) ||
+    process.env.NODE_ENV === "test" ||
+    process.execArgv.includes("--test") ||
+    process.argv.some((a) => a.endsWith(".test.ts"));
 const prisma = new PrismaClient();
 const redisClient = new Redis(process.env.REDIS_URL || "redis://127.0.0.1:6379", {
     maxRetriesPerRequest: null,
@@ -21,9 +25,11 @@ const redisClient = new Redis(process.env.REDIS_URL || "redis://127.0.0.1:6379",
 redisClient.on("error", (err) => {
     console.warn("Redis client socket error in transcoder worker:", err instanceof Error ? err.message : String(err));
 });
-redisClient.connect().catch((err) => {
-    console.warn("Redis client connection warning in transcoder worker:", err instanceof Error ? err.message : String(err));
-});
+if (!isTestEnv) {
+    redisClient.connect().catch((err) => {
+        console.warn("Redis client connection warning in transcoder worker:", err instanceof Error ? err.message : String(err));
+    });
+}
 function getRedisConnection() {
     const redisUrl = process.env.REDIS_URL || "redis://127.0.0.1:6379";
     try {
@@ -59,7 +65,7 @@ function getS3Client() {
     });
     return { client, bucketName };
 }
-function getPublicUrl(key) {
+export function getPublicUrl(key) {
     const publicUrlBase = process.env.S3_PUBLIC_URL || process.env.NEXT_PUBLIC_S3_PUBLIC_URL;
     if (publicUrlBase) {
         const base = publicUrlBase.endsWith("/") ? publicUrlBase.slice(0, -1) : publicUrlBase;
@@ -67,7 +73,7 @@ function getPublicUrl(key) {
     }
     return `/api/media/${key}`;
 }
-function resolveMediaKeyOrigin() {
+export function resolveMediaKeyOrigin() {
     if (process.env.MEDIA_KEY_BASE_URL) {
         return process.env.MEDIA_KEY_BASE_URL.replace(/\/+$/, "");
     }
@@ -87,7 +93,7 @@ function resolveMediaKeyOrigin() {
     }
     return "https://jahatedu.ir";
 }
-function getKeyFromUrl(url) {
+export function getKeyFromUrl(url) {
     if (url.includes("/api/media/")) {
         const parts = url.split("/api/media/");
         return parts[parts.length - 1];
@@ -101,7 +107,7 @@ function getKeyFromUrl(url) {
         return url.startsWith("/") ? url.slice(1) : url;
     }
 }
-function getContentTypeAndCache(fileName) {
+export function getContentTypeAndCache(fileName) {
     if (fileName.endsWith(".m3u8")) {
         return {
             contentType: "application/vnd.apple.mpegurl",
@@ -198,10 +204,10 @@ async function uploadDirectoryToS3Concurrent(s3Client, bucketName, dir, prefix, 
         throw firstError;
     }
 }
-function generateAes128Key() {
+export function generateAes128Key() {
     return randomBytes(16);
 }
-const ALL_PROFILES = {
+export const ALL_PROFILES = {
     "1080p": {
         name: "1080p",
         width: 1920,
@@ -742,6 +748,6 @@ export function startWorker() {
     process.on("SIGTERM", shutdown);
     console.log("🚀 Transcoder Worker running and waiting for jobs.");
 }
-if (process.env.TRANSCODER_MODE !== "cli") {
+if (process.env.TRANSCODER_MODE !== "cli" && !isTestEnv) {
     startWorker();
 }

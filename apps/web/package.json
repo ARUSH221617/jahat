@@ -19,6 +19,7 @@
     "db:reset": "prisma migrate reset",
     "db:seed": "prisma db seed",
     "test": "jest",
+    "test:e2e": "cross-env \"DATABASE_URL=postgresql://offline:offline@127.0.0.1:59999/jahat_offline?connect_timeout=1&pool_timeout=1\" REDIS_URL=redis://127.0.0.1:59998 NEXTAUTH_SECRET=test-offline-secret playwright test --project=e2e",
     "db:studio": "prisma studio"
   },
   "dependencies": {

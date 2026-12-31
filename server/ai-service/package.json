@@ -8,7 +8,7 @@
     "dev:debug": "tsx watch --inspect=0.0.0.0:9230 src/main.ts",
     "build": "tsc",
     "start": "node dist/main.js",
-    "test": "node --import tsx --test src/agents/biome-architect/__tests__/biome-architect.test.ts"
+    "test": "tsx --test \"test/**/*.test.ts\""
   },
   "dependencies": {
     "@ai-sdk/openai": "^2.0.80",

@@ -7,7 +7,8 @@
     "build": "tsc",
     "dev": "tsx watch src/index.ts",
     "dev:debug": "tsx watch --inspect=0.0.0.0:9231 src/index.ts",
-    "start": "node dist/index.js"
+    "start": "node dist/index.js",
+    "test": "tsx --test \"test/**/*.test.ts\""
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.670.0",

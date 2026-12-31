@@ -15,7 +15,18 @@
       "dependsOn": ["^lint"]
     },
     "test": {
-      "dependsOn": ["^build"]
+      "dependsOn": ["^build"],
+      "passThroughEnv": [
+        "HOME",
+        "USERPROFILE",
+        "LOCALAPPDATA",
+        "APPDATA",
+        "PUB_CACHE",
+        "FLUTTER_ROOT",
+        "SystemRoot",
+        "TEMP",
+        "TMP"
+      ]
     }
   }
 }

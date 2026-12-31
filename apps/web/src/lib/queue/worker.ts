@@ -18,6 +18,13 @@ let workerInstance: Worker | null = null;
 export function initWorker() {
   if (workerInstance) return workerInstance;
 
+  if (
+    process.env.NODE_ENV === "test" ||
+    process.env.REDIS_URL?.includes("127.0.0.1:59998")
+  ) {
+    return null;
+  }
+
   const vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   const vapidPrivateKey = process.env.VAPID_PRIVATE_KEY;
   const vapidSubject = process.env.VAPID_SUBJECT || "mailto:admin@jahat.ir";
@@ -129,6 +136,10 @@ export function initWorker() {
       concurrency: 5,
     }
   );
+
+  workerInstance.on("error", (err) => {
+    console.warn("Notification BullMQ worker error:", err?.message || err);
+  });
 
   workerInstance.on("completed", (job) => {
     console.log(`Job ${job.id} executed successfully.`);
